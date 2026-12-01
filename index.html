@@ -6,7 +6,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Loan Management</title>
-    <meta name="mf-build" content="V55-DEEP-AUDIT-REV4-DATED-LEDGER-RECONCILIATION-XLSX-WAIT-2026-11-09">
+    <meta name="mf-build" content="V55-AUDIT-REV22.7-ALL-TABS-LOANWISE-2026-11-30">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <script>
 /* XLSX resilience bootstrap: try the primary CDN first, then independent mirrors.
@@ -2819,9 +2819,9 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 </div>
 
                 <div class="form-group">
-                    <label>Remaining Principal Balance (₹) *</label>
-                    <input type="number" id="fc-rem-principal" readonly style="background:rgba(255,255,255,0.08); color:#60a5fa; font-weight:800; font-size:1.05rem;">
-                    <small style="font-size:0.7rem; color:#94a3b8;">* Future unearned contractual interest is not charged; only interest accrued up to the foreclosure date is calculated separately below.</small>
+                    <label>Remaining Principal Balance (₹) — locked, system derived</label>
+                    <input type="number" id="fc-rem-principal" readonly aria-readonly="true" title="System derived from the EMI schedule. Principal cannot be negotiated in this form." style="background:rgba(255,255,255,0.08); color:#60a5fa; font-weight:800; font-size:1.05rem;">
+                    <small style="font-size:0.7rem; color:#94a3b8;">* Locked: loan amount − principal already paid − uncompleted partial receipts. A negotiated principal reduction is a credit write-off and needs its own approval, so it cannot be typed here; concession on this screen is given only through the editable Fee / GST fields. Future unearned contractual interest is not charged; only interest accrued up to the foreclosure date is calculated separately below.</small>
                 </div>
 
                 <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
@@ -3620,6 +3620,10 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const d=Number(p?.days)||30;
             return d>0 ? d : 30;
         }
+        // The single source of truth for a product's repayment cycle. EMI calculation uses the
+        // selected frequency; pre-EMI, amortisation and pre-closure interest must use the SAME
+        // cycle. Legacy products can carry days=14 while their frequency is 15-day fortnightly.
+        function mfProductEffectiveDays(p){ return mfProductCycleDays(p)||30; }
         function mfIsMonthly15Fixed(p){ return mfProductFrequencyMode(p)==='M15FIXED'; }
         function mfIsMonthlyCalendar(p){ return mfProductFrequencyMode(p)==='MONTHLY_CALENDAR'; }
         function mfIsoFromLocalDate(d){
@@ -3671,7 +3675,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const explicit=Number(p.monthlyInterest);
             if(Number.isFinite(explicit) && explicit>=0) return explicit;
             const interest=Number(p.interest)||0;
-            const days=Number(p.days)||30;
+            const days=mfProductEffectiveDays(p);
             return interest>0 ? (interest*30/days) : 0;
         }
         function mfPreEmiDetails(loan){
@@ -3705,7 +3709,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const key=[p.amount,p.rate,p.tenure,p.days,p.emi].join('|');
             const cached=mfAmortSplitCache.get(p); if(cached && cached.key===key) return cached.rows;
             const n=Math.max(1,parseInt(p.tenure,10)||1), emi=Number(p.emi)||0;
-            const periodRate=(Number(p.rate)||0)/100/productPeriodsPerYear(p.days);
+            const periodRate=(Number(p.rate)||0)/100/productPeriodsPerYear(mfProductEffectiveDays(p));
             const r2=v=>Math.round((Number(v)+Number.EPSILON)*100)/100;
             let bal=r2(Number(p.amount)||0); const rows=[];
             for(let k=1;k<=n;k++){
@@ -3725,7 +3729,27 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 const row=mfProductAmortSchedule(p)[Math.max(1,Number(installmentNo)||1)-1];
                 if(row) return {principal:row.principal,interest:row.interest};
             }
-            return {principal:p.principal,interest:p.interest};
+            // Flat-rate / legacy split. The stored principal and interest were rounded
+            // independently from the EMI, so they can add up to one paisa more or less than
+            // the installment. Derive interest from the contractual EMI so that
+            // principal + interest === EMI for every installment, including old products.
+            const principal=Math.max(0,Number(p.principal)||0);
+            const emi=Math.max(0,Number(p.emi)||0);
+            if(!(emi>0)) return {principal,interest:Math.max(0,Number(p.interest)||0)};
+            const r2=v=>Math.round((Number(v)+Number.EPSILON)*100)/100;
+            // A flat loan spreads the same principal over every EMI. Rounding that amount
+            // per installment can leave the schedule a few paise above or below the actual
+            // loan principal (e.g. 5,000 / 30 EMIs). Absorb that rounding in the FINAL
+            // installment only when the stored split is otherwise just a rounded amount/n,
+            // so a deliberately customised split is never overwritten.
+            const n=Number(p.tenure)||0, amount=Math.max(0,Number(p.amount)||0);
+            let rowPrincipal=principal;
+            if(n>0 && amount>0 && Math.abs(r2(principal*n)-amount)<=1){
+                const per=r2(amount/n);
+                rowPrincipal = Number(installmentNo)===n ? r2(amount-per*(n-1)) : per;
+            }
+            const interest=Math.max(0,r2(emi-rowPrincipal));
+            return {principal:rowPrincipal,interest};
         }
         function mfLoanTotalSplit(loan){
             const p=loan ? state.products[loan.product] : null;
@@ -3735,6 +3759,13 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 return {principal:rows.reduce((s,r)=>s+r.principal,0),interest:rows.reduce((s,r)=>s+r.interest,0)};
             }
             const n=Number(p.tenure)||0;
+            const emi=Math.max(0,Number(p.emi)||0);
+            if(emi>0 && n>0){
+                const amount=Math.max(0,Number(p.amount)||0);
+                const storedTotal=Math.max(0,Math.round((Number(p.principal)||0)*n*100)/100);
+                const principal=(amount>0 && Math.abs(storedTotal-amount)<=1)?amount:storedTotal;
+                return {principal,interest:Math.max(0,Math.round((emi*n-principal)*100)/100)};
+            }
             return {principal:Math.max(0,(Number(p.principal)||0)*n),interest:Math.max(0,(Number(p.interest)||0)*n)};
         }
         function mfLoanPreEmiCollected(loan){
@@ -5816,18 +5847,107 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         // survive across tab reuse on some mobile browsers, which made the lock unlock itself unpredictably.
         let mfAppUnlockedThisSession = false;
 
-        async function mfHashPin(pin) {
+        // ================== APP LOCK PIN — HARDENED KDF ==================
+        // Older builds stored SHA-256('static-salt:'+PIN): a single fast hash with a fixed
+        // salt, which lets a 4-digit PIN be brute-forced offline in seconds. The 32-bit
+        // fallback hash was worse (collisions and predictable output).
+        // This build uses PBKDF2-HMAC-SHA256 (210,000 iterations) with a random 16-byte
+        // per-device salt, stored as a versioned record. Legacy hashes are still verified
+        // once and then transparently upgraded on the next successful unlock.
+        const MF_PIN_KDF_ITERATIONS = 210000;
+        const MF_PIN_RECORD_VERSION = 2;
+        const MF_PIN_FAIL_KEY = 'MF_APP_PIN_FAILS';
+        const MF_PIN_MAX_ATTEMPTS = 5;
+
+        // Legacy hash, kept ONLY to verify and migrate PINs saved by older builds.
+        async function mfHashPinLegacy(pin) {
             try {
                 if (window.crypto && crypto.subtle) {
                     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('mf-lock-salt-v1:' + pin));
                     return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
                 }
-            } catch (e) { /* fall through to simple hash below */ }
-            // Fallback for very old browsers without Web Crypto — still keeps the raw PIN out of storage.
-            let h = 0; const s = 'mf-lock-salt-v1:' + pin;
-            for (let i = 0; i < s.length; i++) { h = ((h << 5) - h + s.charCodeAt(i)) | 0; }
+            } catch (e) { /* fall through */ }
+            let h = 0; const t = 'mf-lock-salt-v1:' + pin;
+            for (let i = 0; i < t.length; i++) { h = ((h << 5) - h + t.charCodeAt(i)) | 0; }
             return 'fallback-' + h;
         }
+
+        function mfConstantTimeEqual(a, b) {
+            const x = String(a || ''), y = String(b || '');
+            if (x.length !== y.length) return false;
+            let diff = 0;
+            for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
+            return diff === 0;
+        }
+
+        async function mfDerivePinHash(pin, saltBytes, iterations) {
+            if (!(window.crypto && crypto.subtle && crypto.subtle.importKey)) {
+                throw new Error('Secure PIN storage requires Web Crypto (HTTPS or localhost).');
+            }
+            const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(pin)), 'PBKDF2', false, ['deriveBits']);
+            const bits = await crypto.subtle.deriveBits(
+                { name: 'PBKDF2', salt: saltBytes, iterations: Number(iterations) || MF_PIN_KDF_ITERATIONS, hash: 'SHA-256' },
+                base, 256
+            );
+            return Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        async function mfCreatePinRecord(pin) {
+            const salt = crypto.getRandomValues(new Uint8Array(16));
+            const hash = await mfDerivePinHash(pin, salt, MF_PIN_KDF_ITERATIONS);
+            return JSON.stringify({ v: MF_PIN_RECORD_VERSION, alg: 'PBKDF2-SHA256', it: MF_PIN_KDF_ITERATIONS, salt: mfBytesToB64(salt), hash });
+        }
+
+        function mfParsePinRecord(raw) {
+            try {
+                const x = JSON.parse(raw);
+                if (x && Number(x.v) === MF_PIN_RECORD_VERSION && x.salt && x.hash) return x;
+            } catch (e) {}
+            return null;
+        }
+
+        async function mfVerifyPin(pin) {
+            const raw = localStorage.getItem('MF_APP_PIN_HASH');
+            if (!raw) return false;
+            const rec = mfParsePinRecord(raw);
+            if (rec) {
+                const hash = await mfDerivePinHash(pin, mfB64ToBytes(rec.salt), rec.it);
+                return mfConstantTimeEqual(hash, rec.hash);
+            }
+            // One-time migration from a legacy SHA-256 / fallback hash.
+            const legacy = await mfHashPinLegacy(String(pin));
+            const ok = mfConstantTimeEqual(legacy, raw);
+            if (ok) {
+                try { localStorage.setItem('MF_APP_PIN_HASH', await mfCreatePinRecord(String(pin))); } catch (e) {}
+            }
+            return ok;
+        }
+
+        function mfPinFailState() {
+            try { return JSON.parse(localStorage.getItem(MF_PIN_FAIL_KEY) || '{}') || {}; } catch (e) { return {}; }
+        }
+        function mfPinLockRemaining() {
+            const until = Number(mfPinFailState().lockUntil) || 0;
+            return Math.max(0, until - Date.now());
+        }
+        function mfPinAttemptsLeft() {
+            const st = mfPinFailState();
+            if ((Number(st.lockUntil) || 0) > Date.now()) return 0;
+            return Math.max(0, MF_PIN_MAX_ATTEMPTS - (Number(st.count) || 0));
+        }
+        function mfPinRecordFailure() {
+            const st = mfPinFailState();
+            const count = (Number(st.count) || 0) + 1;
+            const lockUntil = count >= MF_PIN_MAX_ATTEMPTS
+                ? Date.now() + Math.min(15 * 60 * 1000, 30 * 1000 * Math.pow(2, count - MF_PIN_MAX_ATTEMPTS))
+                : 0;
+            try { localStorage.setItem(MF_PIN_FAIL_KEY, JSON.stringify({ count, lockUntil, at: new Date().toISOString() })); } catch (e) {}
+            return count;
+        }
+        function mfPinClearFailures() { try { localStorage.removeItem(MF_PIN_FAIL_KEY); } catch (e) {} }
+
+        // Backward-compatible alias. New code must use mfCreatePinRecord / mfVerifyPin.
+        async function mfHashPin(pin) { return mfHashPinLegacy(pin); }
 
         function isAppLockSet() { return !!localStorage.getItem('MF_APP_PIN_HASH'); }
 
@@ -5952,10 +6072,20 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
 
         async function attemptAppUnlock() {
             const val = (document.getElementById('app-lock-input')?.value || '').trim();
-            const stored = localStorage.getItem('MF_APP_PIN_HASH');
-            const hash = await mfHashPin(val);
             const err = document.getElementById('app-lock-error');
-            if (hash === stored) {
+            const waitMs = mfPinLockRemaining();
+            if (waitMs > 0) {
+                if (err) err.innerText = `Too many incorrect attempts. Try again in ${Math.ceil(waitMs / 1000)} second(s).`;
+                return;
+            }
+            let unlocked = false;
+            try { unlocked = await mfVerifyPin(val); }
+            catch (e) {
+                if (err) err.innerText = 'PIN verification is unavailable in this browser. Open the app over HTTPS or localhost.';
+                return;
+            }
+            if (unlocked) {
+                mfPinClearFailures();
                 // App Lock is completely independent of Cloud PIN/Firebase/Google Drive.
                 // Hide the lock immediately after the PIN is verified.
                 mfAppUnlockedThisSession = true;
@@ -5977,7 +6107,11 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     try { scheduleAutomaticCloudSync(); } catch(e) {}
                 });
             } else {
-                if (err) err.innerText = 'Incorrect PIN. Please try again.';
+                mfPinRecordFailure();
+                const left = mfPinAttemptsLeft();
+                if (err) err.innerText = left > 0
+                    ? `Incorrect PIN. ${left} attempt(s) left.`
+                    : 'Too many incorrect attempts. Please wait before trying again.';
                 const inp = document.getElementById('app-lock-input'); if (inp) { inp.value = ''; inp.focus(); }
             }
         }
@@ -5995,12 +6129,16 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 if (!np) return;
                 const cp = prompt('Re-enter the new PIN to confirm:');
                 if (np !== cp) { alert('The two PINs did not match. Please try again.'); return; }
-                mfHashPin(np.trim()).then(h => {
+                const cleanPin = String(np).trim();
+                if (!/^\d{4,8}$/.test(cleanPin)) { alert('PIN must be 4 to 8 digits. PIN was not changed.'); return; }
+                mfCreatePinRecord(cleanPin).then(h => {
                     localStorage.setItem('MF_APP_PIN_HASH', h);
+                    mfPinClearFailures();
                     mfAppUnlockedThisSession = true;
-                    document.getElementById('app-lock-overlay').style.display = 'none';
+                    const overlay = document.getElementById('app-lock-overlay');
+                    if (overlay) overlay.style.display = 'none';
                     alert('PIN reset successfully.');
-                });
+                }).catch(e => alert('PIN could not be saved securely: ' + (e?.message || e)));
             } else {
                 alert('That Sync Code does not match. PIN was not changed.');
             }
@@ -6013,18 +6151,20 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             if (np !== cp) { alert('PIN and Confirm PIN do not match.'); return; }
             const cur = localStorage.getItem('MF_APP_PIN_HASH');
             const doSet = async () => {
-                mfHashPin(np).then(async h => {
+                mfCreatePinRecord(np).then(async h => {
                     localStorage.setItem('MF_APP_PIN_HASH', h);
+                    mfPinClearFailures();
                     mfAppUnlockedThisSession = true;
                     const currentCloudPin = getCloudPin();
                     if(currentCloudPin) await persistCloudPinWrapped(currentCloudPin);
                     renderAppLockSection();
-                });
+                }).catch(e => alert('PIN could not be saved securely: ' + (e?.message || e)));
             };
             if (cur) {
                 const oldPin = prompt('Enter your CURRENT PIN to confirm this change:');
                 if (oldPin === null) return;
-                mfHashPin(oldPin.trim()).then(h => { if (h === cur) doSet(); else alert('Current PIN is incorrect.'); });
+                mfVerifyPin(oldPin.trim()).then(ok => { if (ok) doSet(); else alert('Current PIN is incorrect.'); })
+                    .catch(e => alert('PIN verification is unavailable: ' + (e?.message || e)));
             } else {
                 doSet();
             }
@@ -6035,15 +6175,16 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             if (!cur) return;
             const oldPin = prompt('Enter your CURRENT PIN to remove App Lock:');
             if (oldPin === null) return;
-            mfHashPin(oldPin.trim()).then(h => {
-                if (h === cur) {
+            mfVerifyPin(oldPin.trim()).then(ok => {
+                if (ok) {
                     localStorage.removeItem('MF_APP_PIN_HASH');
+                    mfPinClearFailures();
                     alert('App Lock PIN removed. This app will now open without a PIN.');
                     renderAppLockSection();
                 } else {
                     alert('Current PIN is incorrect. App Lock was not removed.');
                 }
-            });
+            }).catch(e => alert('PIN verification is unavailable: ' + (e?.message || e)));
         }
 
         function renderAppLockSection() {
@@ -6463,6 +6604,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     out.preEmiInterest+=Math.max(0,Number(a.preEmiReceived)||0);
                     out.postMaturityInterest+=Math.max(0,Number(a.recoveryInterestReceived)||0);
                 }
+                if(l.foreclosed) out.creditLoss+=mfForeclosurePrincipalShortfall(l);
                 out.outstanding += l.foreclosed ? 0 : Math.max(0,Number(getLoanPending(l))||0);
                 // Principal-only outstanding (what is actually still lent out), kept separate from principal + unearned interest.
                 if(!l.foreclosed && !l.postMaturitySettlement && Math.max(0,Number(getLoanPending(l))||0)>0.005){ try{ out.outstandingPrincipal += Math.max(0,(Number(p.amount)||0)-mfPrincipalRecoveredThrough(l,'9999-12-31')); }catch(err){} }
@@ -7689,7 +7831,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             if(!box){ const sec=document.getElementById('upcoming-emi-section'); if(!sec)return; box=document.createElement('div'); box.id='upcoming-collection-priority'; box.className='upcoming-priority compact'; sec.insertBefore(box,document.getElementById('upcoming-emi-summary')); }
             const rows=getCollectionPriorityRows(), overdue=rows.filter(r=>r.priorityStatus==='OVERDUE'), todayRows=rows.filter(r=>r.priorityStatus==='DUE TODAY');
             const top=rows.slice(0,5);
-            box.innerHTML=`<div class="upcoming-priority-head"><div><div class="upcoming-priority-title"><i class="fa-solid fa-bolt" style="color:#fbbf24;margin-right:5px;"></i> Collection Priority</div><div class="upcoming-priority-sub">Oldest overdue first · then today's dues</div></div><div class="upcoming-priority-counts"><span class="priority-pill overdue">${overdue.length} overdue</span><span class="priority-pill today">${todayRows.length} today</span></div></div>${top.length?`<div class="upcoming-priority-list compact-list">${top.map(r=>{const l=r.loan;const label=r.priorityStatus==='OVERDUE'?`${r.overdueDays}d overdue`:'Due today';const color=r.priorityStatus==='OVERDUE'?'#f87171':'#fbbf24';return `<div class="upcoming-priority-row compact-row"><div><div class="p-name">${l.name}</div><div class="p-meta">${l.id} · EMI #${r.no}</div></div><div class="p-date" style="color:${color};">${label}</div><div class="p-amt">₹${Number(r.totalDue ?? r.emi).toLocaleString('en-IN')}</div><div class="p-phone">${financeEsc(mfContactText(l.phone,l.phone2))}${mfGuarantorContactText(l)?` · G: ${financeEsc(mfGuarantorContactText(l))}`:''}</div><button class="btn-collect-sm" onclick="openCollectModal('${l.id}')">Collect</button></div>`;}).join('')}</div>`:'<div class="upcoming-empty compact-empty">No due or overdue EMI today.</div>'}${rows.length>5?`<div class="upcoming-priority-more">Showing 5 highest-priority cases of ${rows.length}. The selected schedule/print includes the complete collection list.</div>`:''}`;
+            box.innerHTML=`<div class="upcoming-priority-head"><div><div class="upcoming-priority-title"><i class="fa-solid fa-bolt" style="color:#fbbf24;margin-right:5px;"></i> Collection Priority</div><div class="upcoming-priority-sub">Oldest overdue first · then today's dues</div></div><div class="upcoming-priority-counts"><span class="priority-pill overdue">${overdue.length} overdue</span><span class="priority-pill today">${todayRows.length} today</span></div></div>${top.length?`<div class="upcoming-priority-list compact-list">${top.map(r=>{const l=r.loan;const label=r.priorityStatus==='OVERDUE'?`${r.overdueDays}d overdue`:'Due today';const color=r.priorityStatus==='OVERDUE'?'#f87171':'#fbbf24';return `<div class="upcoming-priority-row compact-row"><div><div class="p-name">${financeEsc(l.name)}</div><div class="p-meta">${financeEsc(l.id)} · EMI #${r.no}</div></div><div class="p-date" style="color:${color};">${label}</div><div class="p-amt">₹${Number(r.totalDue ?? r.emi).toLocaleString('en-IN')}</div><div class="p-phone">${financeEsc(mfContactText(l.phone,l.phone2))}${mfGuarantorContactText(l)?` · G: ${financeEsc(mfGuarantorContactText(l))}`:''}</div><button class="btn-collect-sm" onclick="openCollectModal('${l.id}')">Collect</button></div>`;}).join('')}</div>`:'<div class="upcoming-empty compact-empty">No due or overdue EMI today.</div>'}${rows.length>5?`<div class="upcoming-priority-more">Showing 5 highest-priority cases of ${rows.length}. The selected schedule/print includes the complete collection list.</div>`:''}`;
         }
 
         function getUpcomingExportRows(){
@@ -9248,14 +9390,23 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 // Reducing-basis loan: interest accrues on the OUTSTANDING principal, not on the full loan amount.
                 const paidPrincipal=payments.reduce((s,x)=>s+(Number(x.principal)||0),0);
                 const outstanding=Math.max(0,(Number(p.amount)||0)-paidPrincipal-Math.min(getLoanPartialSum(loan),Math.max(0,(Number(p.amount)||0)-paidPrincipal)));
-                const cycleDays=Number(p.days)||30;
-                monthlyInterest=outstanding*((Number(p.rate)||0)/100/productPeriodsPerYear(p.days))*30/cycleDays;
+                const cycleDays=mfProductEffectiveDays(p);
+                monthlyInterest=outstanding*((Number(p.rate)||0)/100/productPeriodsPerYear(cycleDays))*30/cycleDays;
             }
             const interest=Math.round((days*monthlyInterest/30)*100)/100;
             return {days,interest,monthlyInterest,fromDate,toDate};
         }
 
         // FORECLOSURE SETTLEMENT ENGINE
+        // One source for the principal figures the foreclosure form shows and re-checks.
+        // Partial receipts already collected are excluded from the remaining principal, and the
+        // stored foreclosure figure already contains them, so EDIT must not re-derive from scratch.
+        function mfForeclosurePrincipalFigures(loan){
+            const amount=Math.max(0,Number((state.products[loan.product]||{}).amount)||0);
+            const paid=(loan.payments||[]).reduce((s,p)=>s+(Number(p.principal)||0),0);
+            const partial=Math.max(0,Math.min(getLoanPartialSum(loan),Math.max(0,amount-paid)));
+            return {amount,paid,partial,remaining:Math.max(0,amount-paid-partial)};
+        }
         let currentForeclosureOrigLoan = 0;
         function getForeclosureSettlementDate(){
             try{return getDmyIsoString("fc-s");}catch(e){return mfIsoToday();}
@@ -9263,9 +9414,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         function openForecloseModal(loanId, editMode=false){
             const loan=state.loans.find(l=>l.id===loanId); if(!loan)return;
             const prod=state.products[loan.product]; if(!prod)return;
-            const paidPrincipal=(loan.payments||[]).reduce((sum,p)=>sum+(Number(p.principal)||0),0);
-            const partialPrincipal=Math.max(0,Math.min(getLoanPartialSum(loan),Math.max(0,prod.amount-paidPrincipal)));
-            const remPrincipal=Math.max(0,prod.amount-paidPrincipal-partialPrincipal);
+            const remPrincipal=mfForeclosurePrincipalFigures(loan).remaining;
             const fd=loan.foreclosureData||{};
             currentForeclosureOrigLoan=Number(prod.amount)||0;
             document.getElementById("fc-settle-loan-id").value=loan.id;
@@ -9286,18 +9435,24 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             document.getElementById("fc-s-mode").value=editMode?(fd.mode||'Cash'):'Cash';
             if(window.mfPMSetInlineMeta)mfPMSetInlineMeta('fc-s-mode',editMode?(fd.paymentMeta||null):null);
             setDmyValues("fc-s",editMode&&fd.settlementDate?fd.settlementDate:mfIsoToday());
+            // EDIT reopens exactly what was saved: the stored fee/GST are kept rather than re-derived
+            // from the rounded percentage. A stored GST that is simply the saved GST % of the saved fee
+            // must then follow fee edits exactly like ADD mode; only a hand-entered amount stays locked.
+            calcForeclosureTotals(editMode);
             if(editMode){
-                // Reopen exactly what was saved. Do not recalculate the stored fee from a derived percentage.
-                calcForeclosureTotals(true);
-            } else calcForeclosureTotals();
-            if(editMode){
-                document.getElementById("fc-gst-amount").value=String(fd._rawGstAmount ?? (fd.gstAmount||0));
-                document.getElementById("fc-gst-amount").dataset.userEdited='1';
-                calcForeclosureTotals();
+                const gstEl=document.getElementById("fc-gst-amount");
+                gstEl.dataset.userEdited=mfForeclosureGstIsDerived(mfExactText('fc-fee-amount','0'),mfExactText('fc-gst-pct','0'),gstEl.value)?'':'1';
             }
             const submit=document.querySelector('#form-foreclose .btn-submit');
             if(submit)submit.innerHTML=editMode?'✓ Update Foreclosure':'✓ Execute Foreclosure';
             document.getElementById("modal-foreclose").classList.add("active");
+        }
+
+        // A saved GST amount is "derived" when it equals the saved GST % of the saved fee. Such a
+        // figure follows fee changes in EDIT mode exactly like ADD mode; only a manual override is kept.
+        function mfForeclosureGstIsDerived(feeText,gstPctText,gstText){
+            const derived=mfSafeNumber(mfDecPercentOf(String(feeText||'0'),String(gstPctText||'0')));
+            return Math.abs(derived-mfSafeNumber(String(gstText||'0')))<=0.005;
         }
 
         function getForeclosureGstPct(){
@@ -9389,6 +9544,16 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const mode = document.getElementById("fc-s-mode").value;
             const loan = state.loans.find(l => l.id === loanId);
             const editMode=document.getElementById("fc-settle-edit-mode")?.value==='EDIT';
+            // The principal field is not an input: ADD must equal the live schedule figure, EDIT must
+            // equal the figure stored when the foreclosure was posted. A readonly attribute stops typing
+            // only, so the expected value is re-derived here and anything else is refused.
+            const figures=mfForeclosurePrincipalFigures(loan);
+            const storedPrincipal=Number(loan.foreclosureData?.principalPaid);
+            const expectedPrincipal=editMode&&Number.isFinite(storedPrincipal)?Math.max(0,storedPrincipal):figures.remaining;
+            if(!Number.isFinite(remPrin)||remPrin<0||Math.abs(remPrin-expectedPrincipal)>0.005){
+                alert('Remaining principal is locked to the '+(editMode?'saved foreclosure figure':'EMI schedule')+' (₹'+expectedPrincipal.toLocaleString('en-IN')+').\nIf a principal waiver was negotiated, record it through your write-off approval process — this form can reduce only the fee / GST, not the principal.');
+                return;
+            }
             const partialAmountAlreadyCollected = editMode ? Math.max(0,Number(loan.foreclosureData?.partialAmountAlreadyCollected)||0) : Math.max(0, getLoanPartialSum(loan));
             const partialPaymentParts = editMode && Array.isArray(loan.foreclosureData?.partialPaymentParts) ? loan.foreclosureData.partialPaymentParts.map(part=>({...part})) : (Array.isArray(loan.pendingParts)?loan.pendingParts.map(part=>({...part})):[]);
             const pc = mfPreClosureDetails(loan, settleDate);
@@ -9439,16 +9604,41 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const n = Math.max(1, parseInt(tenure, 10) || 1);
             const periods = productPeriodsPerYear(days);
             const periodRate = rate / 100 / periods;
+            const r2 = v => Math.round((Number(v) + Number.EPSILON) * 100) / 100;
+            let emi, firstInterest;
             if (basis === "Flat Rate") {
                 const totalInterest = principal * (rate / 100) * (n / periods);
-                return { emi: (principal + totalInterest) / n, firstPrincipal: principal / n, firstInterest: totalInterest / n, totalInterest };
+                emi = (principal + totalInterest) / n;
+                firstInterest = totalInterest / n;
+            } else if (periodRate > 0) {
+                emi = principal * periodRate * Math.pow(1 + periodRate, n) / (Math.pow(1 + periodRate, n) - 1);
+                firstInterest = principal * periodRate;
+            } else {
+                emi = principal / n;
+                firstInterest = 0;
             }
-            if (periodRate > 0) {
-                const emi = principal * periodRate * Math.pow(1 + periodRate, n) / (Math.pow(1 + periodRate, n) - 1);
-                const firstInterest = principal * periodRate;
-                return { emi, firstPrincipal: Math.max(0, emi - firstInterest), firstInterest, totalInterest: (emi * n) - principal };
+            // Round ONCE, then derive the principal from the rounded EMI. Rounding the EMI and
+            // its principal/interest split independently can leave the split ₹0.01 away from
+            // the EMI, which then shows on the printed schedule and in the cash-allocation audit.
+            const emiR = r2(emi);
+            let principalR, interestR;
+            if (basis === "Flat Rate") {
+                // Flat rate: principal is the loan spread evenly. Interest is whatever the
+                // contractual EMI leaves after that principal, so the split always equals EMI.
+                principalR = Math.min(emiR, r2(principal / n));
+                interestR = Math.max(0, r2(emiR - principalR));
+            } else {
+                // Reducing: first-period interest is principal × period rate; the principal
+                // portion is the remainder of the rounded EMI.
+                interestR = Math.min(emiR, Math.max(0, r2(firstInterest)));
+                principalR = Math.max(0, r2(emiR - interestR));
             }
-            return { emi: principal / n, firstPrincipal: principal / n, firstInterest: 0, totalInterest: 0 };
+            return {
+                emi: emiR,
+                firstPrincipal: principalR,
+                firstInterest: interestR,
+                totalInterest: r2(emiR * n - principal)
+            };
         }
 
         // Reverse the EMI formula: given a target EMI, find the implied annual rate.
@@ -9821,6 +10011,11 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const totalCollected=(loan.payments||[]).reduce((s,x)=>s+(Number(x.amount)||0),0)+getLoanPartialSum(loan);
             const balance=totalScheduledDue-totalCollected;
             const floatingError=4*Number.EPSILON*Math.max(1,totalScheduledDue,totalCollected)*(1+(loan.payments?.length||0)+(loan.pendingParts?.length||0));
+            // A loan with a single 2-decimal EMI cannot always sum exactly to the principal
+            // (e.g. ₹5,000 over 6 EMIs at 0%). Once every installment has been collected,
+            // a sub-5-paise residual is rounding, not a receivable, and must not keep the
+            // account permanently open.
+            if(balance>0 && balance<=0.05 && (loan.payments?.length||0)>=Number(p.tenure)) return 0;
             return balance<=Math.min(0.000001,floatingError)?0:balance;
         }
 
@@ -10228,7 +10423,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     ${clients.map(l => {
                         const pending = getLoanPending(l);
                         return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 8px;margin-bottom:4px;border-radius:7px;background:rgba(255,255,255,.035);">
-                            <div><b style="color:#fff;font-size:.78rem;">${l.name}</b><div style="font-size:.68rem;color:#64748b;">${l.id} · ${l.phone || ''}</div></div>
+                            <div><b style="color:#fff;font-size:.78rem;">${financeEsc(l.name)}</b><div style="font-size:.68rem;color:#64748b;">${financeEsc(l.id)} · ${financeEsc(l.phone || '')}</div></div>
                             <div style="text-align:right;font-size:.7rem;"><span style="color:#f87171;font-weight:700;">Due ₹${pending.toLocaleString('en-IN')}</span><br><button class="btn-edit-sm" onclick="openLoanFromProduct('${l.id}')">Open</button></div>
                         </div>`;
                     }).join('')}
@@ -10848,7 +11043,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             loansToShow.forEach(l => {
                 const prod = state.products[l.product] || { name: "" };
                 const status = l.foreclosed ? 'FORECLOSED' : (l.postMaturitySettlement ? 'SETTLED' : (getLoanPending(l) <= 0 ? 'CLOSED' : 'ACTIVE'));
-                options.push(`<option value="${l.id}">${l.name} (${l.id}) - ${prod.name} · ${status}</option>`);
+                options.push(`<option value="${financeEsc(l.id)}">${financeEsc(l.name)} (${financeEsc(l.id)}) - ${financeEsc(prod.name)} · ${status}</option>`);
             });
             sel.innerHTML = options.join('');
             if (curVal && loansToShow.some(l => l.id === curVal)) sel.value = curVal;
@@ -11187,7 +11382,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                         </div>
                     </div>
                     <div style="display:grid; grid-template-columns: repeat(2, 1fr); gap:8px; font-size:0.8rem;">
-                        <div><span style="color:#94a3b8;">Customer:</span> <b style="color:#fff;">${l.name}</b></div>
+                        <div><span style="color:#94a3b8;">Customer:</span> <b style="color:#fff;">${financeEsc(l.name)}</b></div>
                         <div style="text-align:right;"><span style="color:#94a3b8;">Customer Mobile(s):</span> <b style="color:#fff;">${financeEsc(mfContactText(l.phone,l.phone2))}</b></div>
                         <div><span style="color:#94a3b8;">Plan:</span> <b style="color:#60a5fa;">${p.name}</b></div>
                         <div style="text-align:right;"><span style="color:#94a3b8;">Disbursal Date:</span> <b style="color:#fff;">${formatToIndianDate(l.disbursalDate)}</b></div>
@@ -11314,7 +11509,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                         </div>
                     </div>
                     <div style="display:grid; grid-template-columns: repeat(2, 1fr); gap:8px; font-size:0.8rem;">
-                        <div><span style="color:#94a3b8;">Customer:</span> <b style="color:#fff;">${l.name}</b></div>
+                        <div><span style="color:#94a3b8;">Customer:</span> <b style="color:#fff;">${financeEsc(l.name)}</b></div>
                         <div style="text-align:right;"><span style="color:#94a3b8;">Customer Mobile(s):</span> <b style="color:#fff;">${financeEsc(mfContactText(l.phone,l.phone2))}</b></div>
                         <div><span style="color:#94a3b8;">Plan:</span> <b style="color:#60a5fa;">${p.name}</b></div>
                         <div style="text-align:right;"><span style="color:#94a3b8;">Disbursal Date:</span> <b style="color:#fff;">${formatToIndianDate(l.disbursalDate)}</b></div>
@@ -11363,7 +11558,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             if (!pay) return;
             document.getElementById('ep-loan-id').value = loanId;
             document.getElementById('ep-idx').value = idx;
-            document.getElementById('ep-info').innerHTML = `EMI <b style="color:#fff;">#${idx + 1}</b> for <b style="color:#fff;">${loan.name}</b>, paid on ${formatToIndianDate(pay.date)}`;
+            document.getElementById('ep-info').innerHTML = `EMI <b style="color:#fff;">#${idx + 1}</b> for <b style="color:#fff;">${financeEsc(loan.name)}</b>, paid on ${formatToIndianDate(pay.date)}`;
             document.getElementById('ep-amount').value = String(pay._rawPenalty ?? (pay.penalty || 0));
             document.getElementById('modal-edit-penalty').classList.add('active');
         }
@@ -11458,7 +11653,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     <p style="margin-bottom:12px;"><b>TO WHOMSOEVER IT MAY CONCERN</b></p>
 
                     <p style="margin-bottom:12px; text-align:justify;">
-                        This is to certify that <b>${l.name}</b>, residing at <b>${l.address || 'Registered Address'}</b> (Contact(s): <b>${financeEsc(mfContactText(l.phone,l.phone2))}</b>), had availed a financial credit facility under the following terms:
+                        This is to certify that <b>${financeEsc(l.name)}</b>, residing at <b>${financeEsc(l.address || 'Registered Address')}</b> (Contact(s): <b>${financeEsc(mfContactText(l.phone,l.phone2))}</b>), had availed a financial credit facility under the following terms:
                     </p>
 
                     <div style="background:#f8fafc; border:1px solid #000; padding:10px 14px; margin-bottom:14px; border-radius:6px;">
@@ -11505,7 +11700,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     <div class="noc-internal-company-header" style="text-align:center;border-bottom:2px solid #000;padding-bottom:12px;margin-bottom:16px;"><h3 style="margin:0;font-weight:900;text-transform:uppercase;letter-spacing:1px;">${state.bizName}</h3><p style="margin:2px 0 0;font-size:.8rem;color:#475569;">Microfinance & Lending Solutions</p><h4 style="margin:12px 0 0;text-decoration:underline;font-weight:800;">NO DUES & POST-MATURITY SETTLEMENT CERTIFICATE</h4></div>
                     <div style="display:flex;justify-content:space-between;margin-bottom:14px;font-size:.85rem;"><div><b>Certificate No:</b> NOC-PMS/${new Date().getFullYear()}/${l.id.replace('L-','')}</div><div><b>Date:</b> ${todayStr}</div></div>
                     <p style="margin-bottom:12px;"><b>TO WHOMSOEVER IT MAY CONCERN</b></p>
-                    <p style="margin-bottom:12px;text-align:justify;">This is to certify that <b>${l.name}</b>, residing at <b>${l.address || 'Registered Address'}</b> (Contact(s): <b>${financeEsc(mfContactText(l.phone,l.phone2))}</b>), had availed a financial credit facility under Loan Account <b>${l.id}</b> and the account remained outstanding beyond its stipulated contractual maturity.</p>
+                    <p style="margin-bottom:12px;text-align:justify;">This is to certify that <b>${financeEsc(l.name)}</b>, residing at <b>${financeEsc(l.address || 'Registered Address')}</b> (Contact(s): <b>${financeEsc(mfContactText(l.phone,l.phone2))}</b>), had availed a financial credit facility under Loan Account <b>${l.id}</b> and the account remained outstanding beyond its stipulated contractual maturity.</p>
                     <div style="background:#f8fafc;border:1px solid #000;padding:10px 14px;margin-bottom:14px;border-radius:6px;"><table style="width:100%;border:none;text-align:left;font-size:.84rem;"><tr><td style="border:none;padding:4px 0"><b>Sanctioned Loan Amount:</b></td><td style="border:none;padding:4px 0">₹${p.amount.toLocaleString('en-IN')}</td></tr><tr><td style="border:none;padding:4px 0"><b>Pre-EMI Interest:</b></td><td style="border:none;padding:4px 0">₹${preEmiInterest.toLocaleString('en-IN',{maximumFractionDigits:2})}</td></tr><tr><td style="border:none;padding:4px 0"><b>Contractual Maturity Date:</b></td><td style="border:none;padding:4px 0">${formatToIndianDate(pm.maturityDate)}</td></tr><tr><td style="border:none;padding:4px 0"><b>Settlement Date:</b></td><td style="border:none;padding:4px 0">${formatToIndianDate(pm.settlementDate)}</td></tr><tr><td style="border:none;padding:4px 0"><b>Overdue Period:</b></td><td style="border:none;padding:4px 0">${pm.overdueDays} day(s) / ${pm.recoveryMonths} month(s)</td></tr><tr><td style="border:none;padding:4px 0"><b>Pending Contractual EMIs:</b></td><td style="border:none;padding:4px 0">${Number(pm.workingNote?.pendingEmis||0)} × ₹${Number(pm.workingNote?.emi||0).toLocaleString('en-IN')}</td></tr><tr><td style="border:none;padding:4px 0"><b>Pending Principal Component:</b></td><td style="border:none;padding:4px 0">₹${Number(pm.workingNote?.pendingPrincipal||0).toLocaleString('en-IN')}</td></tr><tr><td style="border:none;padding:4px 0"><b>Pending Contractual Interest Component:</b></td><td style="border:none;padding:4px 0">₹${Number(pm.workingNote?.pendingInterest||0).toLocaleString('en-IN')}</td></tr><tr><td style="border:none;padding:4px 0"><b>Contractual Pending at Settlement:</b></td><td style="border:none;padding:4px 0">₹${Number(pm.contractualPending||0).toLocaleString('en-IN')}</td></tr><tr><td style="border:none;padding:4px 0"><b>Post-Maturity Recovery Interest (Calculated):</b></td><td style="border:none;padding:4px 0">${Number(pm.recoveryMonths||0)} × ₹${Number(pm.recoveryRate||0).toLocaleString('en-IN')} = ₹${Number(pm.recoveryInterest||0).toLocaleString('en-IN')}</td></tr><tr><td style="border:none;padding:4px 0"><b>Post-Maturity Recovery Interest (Actually Received):</b></td><td style="border:none;padding:4px 0">₹${Number(pm.recoveryInterestReceived ?? pm.recoveryInterest ?? 0).toLocaleString('en-IN')}</td></tr><tr><td style="border:none;padding:4px 0"><b>Calculated Settlement:</b></td><td style="border:none;padding:4px 0">₹${Number(pm.calculatedSettlement||0).toLocaleString('en-IN')}</td></tr><tr><td style="border:none;padding:4px 0"><b>Actual Amount Received:</b></td><td style="border:none;padding:4px 0"><b>₹${Number(pm.actualReceived||0).toLocaleString('en-IN')}</b> (${financeEsc(pm.mode||'-')})</td></tr><tr><td style="border:none;padding:4px 0"><b>Waiver / Adjustment:</b></td><td style="border:none;padding:4px 0">₹${Number(pm.waiverAmount||0).toLocaleString('en-IN')}</td></tr></table></div>
                     ${preEmiInterest>0 ? `<p style="margin-bottom:12px;text-align:justify;"><b>Pre-EMI Interest Disclosure:</b> ₹${preEmiInterest.toLocaleString('en-IN',{maximumFractionDigits:2})} was calculated on the agreed proportionate 30-day basis and was attached to EMI #1 as an add-on; it was collected only with that first EMI and is included in the payment-mode record of EMI #1.</p>` : ''}
                     <p style="margin-bottom:12px;text-align:justify;">We hereby state that, after the contractual maturity date, the borrower and the company recorded a <b>post-maturity final settlement</b> based on the outstanding contractual dues and the applicable post-maturity recovery charge for the overdue period. The contractual pending amount was ₹${Number(pm.contractualPending||0).toLocaleString('en-IN')} and the applicable post-maturity recovery interest was ₹${Number(pm.recoveryInterest||0).toLocaleString('en-IN')}; accordingly, the calculated settlement was ₹${Number(pm.contractualPending||0).toLocaleString('en-IN')} + ₹${Number(pm.recoveryInterest||0).toLocaleString('en-IN')} = ₹${Number(pm.calculatedSettlement||0).toLocaleString('en-IN')}. Against this calculated amount, ₹${Number(pm.actualReceived||0).toLocaleString('en-IN')} was actually received and ₹${Number(pm.waiverAmount||0).toLocaleString('en-IN')} was waived/adjusted as a settlement concession.</p>
@@ -11529,7 +11724,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     <p style="margin-bottom:12px;"><b>TO WHOMSOEVER IT MAY CONCERN</b></p>
 
                     <p style="margin-bottom:12px; text-align:justify;">
-                        This is to certify that <b>${l.name}</b>, residing at <b>${l.address || 'Registered Address'}</b> (Contact(s): <b>${financeEsc(mfContactText(l.phone,l.phone2))}</b>), was granted a credit facility under the following details:
+                        This is to certify that <b>${financeEsc(l.name)}</b>, residing at <b>${financeEsc(l.address || 'Registered Address')}</b> (Contact(s): <b>${financeEsc(mfContactText(l.phone,l.phone2))}</b>), was granted a credit facility under the following details:
                     </p>
 
                     <div style="background:#f8fafc; border:1px solid #000; padding:10px 14px; margin-bottom:14px; border-radius:6px;">
@@ -13317,8 +13512,14 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         }
         // Principal that was lent but never recovered because the loan was closed by a post-maturity settlement
         // for less than the outstanding principal. Previously this shortfall appeared nowhere in profit.
-        function mfLoanCreditLoss(loan){
-            if(!loan || !loan.postMaturitySettlement || loan.foreclosed) return 0;
+        // Unrecovered principal on a CLOSED account. Two closure routes can leave a shortfall:
+        //  - post-maturity settlement (settled for less than the outstanding principal), and
+        //  - foreclosure (remaining principal agreed/written down at settlement).
+        // Both are real credit losses. Only the first route used to be recognised, so a
+        // foreclosed loan with a principal shortfall stayed in the closing portfolio forever
+        // and the principal-conservation audit reported a permanent gap.
+        function mfForeclosurePrincipalShortfall(loan){
+            if(!loan || !loan.foreclosed || loan.postMaturitySettlement) return 0;
             const p=state.products?.[loan.product]; if(!p) return 0;
             try{
                 const limit=Math.max(0,Number(p.amount)||0);
@@ -13326,11 +13527,26 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 return Math.max(0,Math.round((limit-recovered)*100)/100);
             }catch(err){ return 0; }
         }
-        // Principal written off through a date (loan settled for less than the outstanding principal).
+        function mfLoanCreditLoss(loan){
+            if(!loan) return 0;
+            if(loan.foreclosed) return mfForeclosurePrincipalShortfall(loan);
+            if(!loan.postMaturitySettlement) return 0;
+            const p=state.products?.[loan.product]; if(!p) return 0;
+            try{
+                const limit=Math.max(0,Number(p.amount)||0);
+                const recovered=mfPrincipalRecoveredThrough(loan,'9999-12-31');
+                return Math.max(0,Math.round((limit-recovered)*100)/100);
+            }catch(err){ return 0; }
+        }
+        // Principal written off through a date (loan closed for less than the outstanding principal).
         function mfWriteOffThrough(loan,cutoff){
-            const sd=String(loan?.postMaturitySettlement?.settlementDate||'').slice(0,10);
-            if(!sd || sd>String(cutoff||'').slice(0,10)) return 0;
-            return mfLoanCreditLoss(loan);
+            const c=String(cutoff||'').slice(0,10); if(!c) return 0;
+            let total=0;
+            const pmDate=String(loan?.postMaturitySettlement?.settlementDate||'').slice(0,10);
+            if(pmDate && pmDate<=c) total+=mfLoanCreditLoss(loan);
+            const fcDate=String(loan?.foreclosureData?.settlementDate||'').slice(0,10);
+            if(loan?.foreclosed && fcDate && fcDate<=c) total+=mfForeclosurePrincipalShortfall(loan);
+            return Math.round(total*100)/100;
         }
         // Principal still genuinely lent out at a date: lent − recovered − written off.
         function mfPrincipalOutstandingThrough(loan,cutoff){
@@ -14022,8 +14238,11 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const disbLoans=d.disbursed.filter(x=>x.includeDisb), viewLoans=d.disbursed.filter(x=>x.includeDisb||x.activityInPeriod);
             const statusCounts={ACTIVE:0,DUE:0,OVERDUE:0,CLOSED:0,SETTLED:0,FORECLOSED:0}; viewLoans.forEach(x=>{const st=mfLoanOperationalStatus(x.loan);statusCounts[st]=(statusCounts[st]||0)+1;});
             const statusRows=[['Active / Current',statusCounts.ACTIVE||0],['Due Today',statusCounts.DUE||0],['Overdue',statusCounts.OVERDUE||0],['Closed',statusCounts.CLOSED||0],['Settled After Maturity',statusCounts.SETTLED||0],['Foreclosed',statusCounts.FORECLOSED||0]];
-            const foreclosureRows=viewLoans.reduce((a,x)=>{if(x.loan.foreclosed&&mfPeriodMatch(x.loan.foreclosureData?.settlementDate,f)){const fd=x.loan.foreclosureData||{};a.count++;a.received+=Number(fd.settlementAmount)||0;a.principal+=Number(fd.principalPaid)||0;a.interest+=Number(fd.preClosureInterest)||0;a.fee+=Number(fd.feeAmount)||0;a.gst+=Number(fd.gstAmount)||0;}return a;},{count:0,received:0,principal:0,interest:0,fee:0,gst:0});
-            const settlementRows=viewLoans.reduce((a,x)=>{if(x.loan.postMaturitySettlement&&mfPeriodMatch(x.loan.postMaturitySettlement.settlementDate,f)){const pm=x.loan.postMaturitySettlement,cx=getPostMaturitySettlementCalc(x.loan,pm.settlementDate),al=mfSettlementAllocation(x.loan,Number(pm.actualReceived)||0,cx);a.count++;a.received+=Number(pm.actualReceived)||0;a.principal+=Number(al.principalReceived)||0;a.interest+=Math.max(0,Number(al.contractualInterestReceived||0)-Number(al.preEmiReceived||0))+Number(al.recoveryInterestReceived||0);a.preEmi+=Number(al.preEmiReceived)||0;a.waiver+=Math.max(0,Number(cx.calculatedSettlement||0)-Number(pm.actualReceived||0));}return a;},{count:0,received:0,principal:0,interest:0,preEmi:0,waiver:0});
+            // One loan-wise row per closed loan; the section totals are derived from these same rows,
+            // so the summary and the Excel/PDF loan-wise detail can never disagree.
+            const {foreclosure:foreclosureDetails,settlement:settlementDetails}=mfLoanwiseClosureDetails(viewLoans.map(x=>x.loan),d=>mfPeriodMatch(d,f));
+            const foreclosureRows={...mfLoanwiseTotals(foreclosureDetails,['principal','interest','fee','gst','received']),details:foreclosureDetails};
+            const settlementRows={...mfLoanwiseTotals(settlementDetails,['principal','interest','preEmi','waiver','received']),details:settlementDetails};
             const lenderPayments=d.lender.reduce((s,x)=>s+x.filteredRepayments.reduce((a,r)=>a+(Number(r.principal)||0)+(Number(r.interest)||0)+(Number(r.gst)||0),0),0);
             const capitalBorrowed=mfAnnualBorrowingAdded(year,basis), capitalDisbursed=disbLoans.reduce((s,x)=>s+(Number(x.p.amount)||0),0), customerPayout=disbLoans.reduce((sum,x)=>sum+mfNetLoanPayout(x.loan,x.p),0), netCashMovement=c.total+capitalBorrowed-customerPayout-lenderPayments-(Number(d.lenderUpfront)||0)-d.opex;
             const revenueComponents=[['File Charges',d.file],['Customer Interest',d.interest],['Pre-EMI Interest',d.preEmiInterest],['Late Penalties',d.penalty],['Pre-Closure Interest',d.preClosureInterest],['Foreclosure Fees',d.foreclosureFee],['Post-Maturity Recovery Interest',d.postMaturityInterest]];
@@ -14068,6 +14287,54 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         }
         function mfStyleExecutiveSheet(ws,titleRows=1,headerRow=null){ if(!ws)return; ws['!cols']=ws['!cols']||[]; if(headerRow!==null && ws['!ref'])ws['!autofilter']={ref:`A${headerRow}:${ws['!ref'].split(':').pop()}`}; ws['!freeze']={xSplit:0,ySplit:headerRow||0}; }
         function mfExecutiveReportTableRows(rows){ if(!Array.isArray(rows))throw new TypeError('Excel sheet rows must be an array.'); return rows.map((row,index)=>{ if(!Array.isArray(row))throw new TypeError('Excel sheet row '+(index+1)+' is not an array; normalize object records before export.'); return row.map(v=>v===undefined||v===null?'':v); }); }
+        // Column spec for the loan-wise closure tables: one definition drives the annual Excel/PDF
+        // tables and the period report (screen/print + Excel), so columns cannot drift apart.
+        const MF_LOANWISE={
+            foreclosure:{sheet:'Foreclosure_Loanwise',excelTitle:'FORECLOSURE — LOAN-WISE DETAIL',pdfHeading:'Loan-wise Foreclosure Detail',periodHeading:'Foreclosure — Loan-wise Detail',note:'Principal + interest + fee + GST = settlement',
+                excelHeaders:['Loan ID','Customer','Settlement Date','Principal Recovered','Pre-Closure Interest','Foreclosure Fee','GST on Fee','Settlement Received'],
+                displayHeaders:['Loan ID','Customer','Settlement Date','Principal','Pre-Closure Interest','Fee','GST','Settlement Received'],
+                textKeys:['loanId','name','settlementDate'],moneyKeys:['principal','interest','fee','gst','received'],widths:[16,26,16,20,22,18,14,20]},
+            settlement:{sheet:'Settlement_Loanwise',excelTitle:'POST-MATURITY SETTLEMENT — LOAN-WISE DETAIL',pdfHeading:'Loan-wise Post-Maturity Settlement Detail',periodHeading:'Post-Maturity Settlement — Loan-wise Detail',note:'Received + waiver = calculated settlement',
+                excelHeaders:['Loan ID','Customer','Settlement Date','Maturity Date','Principal Recovered','Interest Recognized','Pre-EMI Interest','Waiver (Not Revenue)','Settlement Received'],
+                displayHeaders:['Loan ID','Customer','Settlement Date','Maturity Date','Principal','Interest Recognized','Pre-EMI Interest','Waiver (Not Revenue)','Settlement Received'],
+                textKeys:['loanId','name','settlementDate','maturityDate'],moneyKeys:['principal','interest','preEmi','waiver','received'],widths:[16,26,16,16,20,20,18,20,20]}
+        };
+        function mfLoanwiseSort(a,b){return String(a.settlementDate).localeCompare(String(b.settlementDate))||String(a.loanId).localeCompare(String(b.loanId));}
+        function mfLoanwiseTotals(rows,keys){const t={count:rows.length};keys.forEach(k=>{t[k]=rows.reduce((s,x)=>s+(Number(x[k])||0),0);});return t;}
+        function mfLoanwiseSums(rows,keys){return keys.map(k=>rows.reduce((s,x)=>s+(Number(x[k])||0),0));}
+        function mfLoanwiseTotalLabel(n){return 'TOTAL ('+n+' loan'+(n===1?'':'s')+')';}
+        // One derivation of loan-wise closure detail, shared by the annual and the period report.
+        function mfLoanwiseClosureDetails(loans, inPeriod){
+            const pick=typeof inPeriod==='function'?inPeriod:()=>true;
+            const foreclosure=(loans||[]).filter(l=>l.foreclosed&&pick(l.foreclosureData?.settlementDate)).map(l=>{const fd=l.foreclosureData||{};return {loanId:l.id,name:l.name||'',settlementDate:String(fd.settlementDate||''),principal:Number(fd.principalPaid)||0,interest:Number(fd.preClosureInterest)||0,fee:Number(fd.feeAmount)||0,gst:Number(fd.gstAmount)||0,received:Number(fd.settlementAmount)||0};}).sort(mfLoanwiseSort);
+            const settlement=(loans||[]).filter(l=>l.postMaturitySettlement&&pick(l.postMaturitySettlement.settlementDate)).map(l=>{const pm=l.postMaturitySettlement,cx=getPostMaturitySettlementCalc(l,pm.settlementDate),al=mfSettlementAllocation(l,Number(pm.actualReceived)||0,cx);return {loanId:l.id,name:l.name||'',settlementDate:String(pm.settlementDate||''),maturityDate:String(pm.maturityDate||cx.maturityIso||''),principal:Number(al.principalReceived)||0,interest:Math.max(0,Number(al.contractualInterestReceived||0)-Number(al.preEmiReceived||0))+Number(al.recoveryInterestReceived||0),preEmi:Number(al.preEmiReceived)||0,waiver:Math.max(0,Number(cx.calculatedSettlement||0)-Number(pm.actualReceived||0)),received:Number(pm.actualReceived)||0};}).sort(mfLoanwiseSort);
+            return {foreclosure,settlement};
+        }
+        // Single row/TOTAL builder for every HTML surface (annual PDF table + period screen/print).
+        function mfLoanwiseTableHtml(spec,rows,fmt){
+            const moneyFmt=fmt&&fmt.money?fmt.money:(v=>v);
+            const textCell=v=>((fmt&&fmt.date&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(v||'')))?fmt.date(v):financeEsc(v));
+            const body=rows.map(x=>'<tr>'+spec.textKeys.map(k=>'<td>'+textCell(x[k])+'</td>').join('')+spec.moneyKeys.map(k=>'<td>'+moneyFmt(x[k])+'</td>').join('')+'</tr>').join('');
+            const total=rows.length?'<tr><td colspan="'+spec.textKeys.length+'"><b>'+mfLoanwiseTotalLabel(rows.length)+'</b></td>'+mfLoanwiseSums(rows,spec.moneyKeys).map(v=>'<td><b>'+moneyFmt(v)+'</b></td>').join('')+'</tr>':'';
+            return {body,total};
+        }
+        function mfLoanwisePdfTable(spec,rows,formatMoney){
+            const {body,total}=mfLoanwiseTableHtml(spec,rows,{money:formatMoney});
+            return '<table><thead><tr>'+spec.displayHeaders.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+(body?body+total:'<tr><td colspan="'+spec.displayHeaders.length+'">No record in this period.</td></tr>')+'</tbody></table>';
+        }
+        function mfExcelLoanwise(wb,spec,period,rows,name){
+            const data=rows.map(x=>[...spec.textKeys.map(k=>x[k]),...spec.moneyKeys.map(k=>x[k])]);
+            if(rows.length)data.push([mfLoanwiseTotalLabel(rows.length),...spec.textKeys.slice(1).map(()=>''),...mfLoanwiseSums(rows,spec.moneyKeys)]);
+            return mfExcelAddSheet(wb,name||spec.sheet,spec.excelTitle,period,spec.excelHeaders,data,spec.widths);
+        }
+        // Period report screen sections (its Print/PDF reuses the same #finance-detail-content HTML).
+        function mfLoanwisePeriodSections(details){
+            const block=(spec,rows)=>{
+                const {body,total}=mfLoanwiseTableHtml(spec,rows,{date:formatToIndianDate,money});
+                return '<div class="finance-section"><div class="finance-section-head"><b>'+spec.periodHeading+'</b><span class="finance-pill">'+spec.note+'</span></div>'+financeTable(spec.displayHeaders,body?[body+total]:[],'No record in this period.')+'</div>';
+            };
+            return block(MF_LOANWISE.foreclosure,details.foreclosure)+block(MF_LOANWISE.settlement,details.settlement);
+        }
         function mfExcelAddSheet(wb,name,title,period,headers,rows,widths){ const data=[[title],['Reporting Period',period],[],headers,...mfExecutiveReportTableRows(rows)]; const ws=XLSX.utils.aoa_to_sheet(data); if(widths)ws['!cols']=widths.map(w=>({wch:w})); mfStyleExecutiveSheet(ws,1,4); XLSX.utils.book_append_sheet(wb,ws,name); return ws; }
         function mfExcelMoneyFormat(wb){ wb.SheetNames.forEach(name=>{const ws=wb.Sheets[name];Object.keys(ws).forEach(k=>{if(k[0]==='!'||!ws[k]||typeof ws[k].v!=='number')return;ws[k].z=name==='01_Executive_Summary'&&/^E\d+$/.test(k)?'0.00%':'#,##0.00';});}); }
 
@@ -14088,6 +14355,8 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             mfExcelAddSheet(wb,'07_Foreclosure_Settlement','FORECLOSURE & SETTLEMENT ANALYSIS',scope,['Metric','Count / Amount'],[
                 ['Foreclosures in Year',r.foreclosureRows.count],['Foreclosure Cash Received',r.foreclosureRows.received],['Foreclosure Principal Recovered',r.foreclosureRows.principal],['Pre-Closure Interest',r.foreclosureRows.interest],['Foreclosure Fees',r.foreclosureRows.fee],['Foreclosure GST Collected',r.foreclosureRows.gst],['Post-Maturity Settlements in Year',r.settlementRows.count],['Settlement Cash Received',r.settlementRows.received],['Settlement Principal Recovered',r.settlementRows.principal],['Settlement Interest Recognized',r.settlementRows.interest],['Settlement Pre-EMI',r.settlementRows.preEmi],['Settlement Waiver — Not Revenue',r.settlementRows.waiver]
             ],[52,24]);
+            mfExcelLoanwise(wb,MF_LOANWISE.foreclosure,scope,r.foreclosureRows.details,'07A_Foreclosure_Loanwise');
+            mfExcelLoanwise(wb,MF_LOANWISE.settlement,scope,r.settlementRows.details,'07B_Settlement_Loanwise');
             mfExcelAddSheet(wb,'08_Lender','LENDER / FINANCING COST',scope,['Metric','Amount (₹)'],[
                 ['New Borrowing Added in Year',r.capitalBorrowed],['Lender Principal Repaid',d.lenderPrincipal],['Lender Interest',d.lenderInterest],['Lender Interest GST',d.lenderGst],['Upfront Borrowing Charges',d.lenderUpfront],['TOTAL LENDER FINANCING COST',d.lenderCost]
             ],[48,24]);
@@ -14192,6 +14461,8 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 <h2>7. Customer & Loan Movement</h2><table><thead><tr><th>Classification</th><th>Accounts</th></tr></thead><tbody>${countRows(r.loanTypeRows)}</tbody></table>
                 <h2>8. Product-wise Annual View</h2><table><thead><tr><th>Product</th><th>Disbursed Accounts</th><th>Accounts in View</th><th>Capital Disbursed</th><th>Principal Recovered</th><th>Revenue</th><th>Closing Principal</th></tr></thead><tbody>${productRows||'<tr><td colspan="7">No product activity in this year.</td></tr>'}</tbody></table>
                 <h2>9. Foreclosure & Settlement</h2><table><thead><tr><th>Metric</th><th>Count / Amount</th></tr></thead><tbody>${metricRows([['Foreclosures in Year',r.foreclosureRows.count],['Foreclosure Cash Received',r.foreclosureRows.received],['Foreclosure Principal Recovered',r.foreclosureRows.principal],['Pre-Closure Interest',r.foreclosureRows.interest],['Foreclosure Fees',r.foreclosureRows.fee],['Foreclosure GST Collected',r.foreclosureRows.gst],['Post-Maturity Settlements',r.settlementRows.count],['Settlement Cash Received',r.settlementRows.received],['Settlement Principal Recovered',r.settlementRows.principal],['Settlement Interest Recognized',r.settlementRows.interest],['Settlement Pre-EMI',r.settlementRows.preEmi],['Settlement Waiver — Not Revenue',r.settlementRows.waiver]],['Foreclosures in Year','Post-Maturity Settlements'])}</tbody></table>
+                <h3>${MF_LOANWISE.foreclosure.pdfHeading}</h3>${mfLoanwisePdfTable(MF_LOANWISE.foreclosure,r.foreclosureRows.details,money)}
+                <h3>${MF_LOANWISE.settlement.pdfHeading}</h3>${mfLoanwisePdfTable(MF_LOANWISE.settlement,r.settlementRows.details,money)}
                 <h2>10. Lender / Financing Cost</h2><table><thead><tr><th>Metric</th><th>Amount</th></tr></thead><tbody>${rows([['New Borrowing Added',r.capitalBorrowed],['Lender Principal Repaid',d.lenderPrincipal],['Lender Interest',d.lenderInterest],['Lender Interest GST',d.lenderGst],['Upfront Borrowing Charges',d.lenderUpfront],['TOTAL LENDER FINANCING COST',d.lenderCost]])}</tbody></table>
                 <h2>11. Operating Expenses & Payroll</h2><table><thead><tr><th>Metric</th><th>Amount</th></tr></thead><tbody>${rows([['Staff Salaries',d.salaries],['General Business Expenses',d.generalExp],['TOTAL OPERATING EXPENSES',d.opex]])}</tbody></table>
                 <h2>12. Payment Channel & Source Reconciliation — Cash Separate from Bank Accounts</h2>
@@ -14354,6 +14625,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     waiver=Math.max(0,c.calculatedSettlement-(Number(l.postMaturitySettlement.actualReceived)||0));
                     creditLoss+=mfLoanCreditLoss(l);
                 }
+                if(l.foreclosed && (!hasFilters || financeDateInRange(l.foreclosureData?.settlementDate,filters))) creditLoss+=mfForeclosurePrincipalShortfall(l);
                 const pe=payments.reduce((sum,pay)=>sum+(Number(pay.preEmiInterest)||0),0);
                 const activityInPeriod=payments.length>0 || ff>0 || fci>0 || pm>0 || settlementContractualInterest>0 || settlementPreEmiInterest>0 || settlementPrincipal>0 || sa>0 || waiver>0;
                 const fc=includeDisb?(Number(p.fileCharge)||0):0;
@@ -14513,6 +14785,9 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 detailHtml=`<div class="finance-section"><div class="finance-section-head"><b>Profit Waterfall</b></div><div style="padding:12px"><div class="finance-waterfall"><div class="finance-line"><span>Gross Revenue — File Charges</span><b>${money(d.file)}</b></div><div class="finance-line"><span>+ Customer Interest</span><b>${money(d.interest)}</b></div><div class="finance-line"><span>+ Pre-EMI Interest</span><b>${money(d.preEmiInterest)}</b></div><div class="finance-line"><span>+ Late Penalties</span><b>${money(d.penalty)}</b></div><div class="finance-line"><span>+ Pre-Closure Interest</span><b>${money(d.preClosureInterest)}</b></div><div class="finance-line"><span>+ Foreclosure Fees</span><b>${money(d.foreclosureFee)}</b></div><div class="finance-line"><span>+ Post-Maturity Recovery Interest</span><b>${money(d.postMaturityInterest)}</b></div><div class="finance-line"><span>Settlement Waiver (Not Revenue)</span><b>${money(d.settlementWaiver)}</b></div><div class="finance-line total"><span>GROSS BUSINESS EARNINGS</span><b>${money(d.gross)}</b></div><div class="finance-line"><span>− Lender Interest + GST + Upfront Charges</span><b>−${money(d.lenderCost)}</b></div><div class="finance-line"><span>− Staff Salaries</span><b>−${money(d.salaries)}</b></div><div class="finance-line"><span>− General Business Expenses</span><b>−${money(d.generalExp)}</b></div><div class="finance-line total"><span>TRUE IN-HAND NET SURPLUS</span><b>${money(d.net)}</b></div></div></div></div>`;
                 detailHtml+=`<div class="finance-section"><div class="finance-section-head"><b>Underlying Detail</b></div><div style="padding:12px;color:#cbd5e1;font-size:.76rem;line-height:1.7">Gross revenue is traceable to customer-level file charges, contractual/pre-EMI/pre-closure interest, penalties and foreclosure fees. Lender cost is traceable to lender repayment transactions. OPEX is traceable to payroll and business expense entries.</div></div>`;
             }
+            // Loan-wise foreclosure/settlement detail belongs to every tab of this report: one shared
+            // helper, the same period filter, and it renders only when the tab detail is shown (Search).
+            detailHtml+=mfLoanwisePeriodSections(mfLoanwiseClosureDetails(state.loans,dt=>financeDateInRange(dt,financeFilters)));
             document.getElementById('finance-detail-title').innerText=title;
             document.getElementById('finance-detail-controls').innerHTML=financeControls();
             if (financeDetailSearched) {
@@ -14554,6 +14829,9 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['MicroFinance Financial Detail Report'],['Report Period',periodLabel],['Reporting Basis','Actual transaction/collection basis. Future unpaid EMIs are not counted as collected. Original disbursal capital and file charge belong only to the disbursal period.'],[],headers,...rows]),'Detail_Report');
             const definitions=[['REPORTING DEFINITIONS'],['Term','Meaning'],['Actual Collection','Money recorded as actually received in a customer payment/settlement transaction during the selected period.'],['Market Disbursed','Original loan capital disbursed during the selected period. A prior-year loan can still appear when it has actual activity in the selected period.'],['Gross Revenue','Revenue components actually recognized by this software from recorded transactions; principal is not revenue.'],['Current Outstanding','Current contractual pending amount for the loan; it is not a period collection figure.'],['Reporting Basis','Period filters use event dates. No future unpaid EMI is treated as received revenue.']];
             XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(definitions),'Definitions');
+            const closure=mfLoanwiseClosureDetails(state.loans,dt=>financeDateInRange(dt,selected));
+            mfExcelLoanwise(wb,MF_LOANWISE.foreclosure,periodLabel,closure.foreclosure);
+            mfExcelLoanwise(wb,MF_LOANWISE.settlement,periodLabel,closure.settlement);
             if(type==='gross'){
                 const tx=[['ACTUAL CUSTOMER COLLECTIONS IN SELECTED PERIOD'],['Date','Customer','Loan ID','Actual Received','Principal','Interest','Pre-EMI','Penalty','Mode','Type','Closure Fee','Closure GST'],...d.disbursed.flatMap(mfCollectionDetailRows)];
                 XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(tx),'Collection_Transactions');
