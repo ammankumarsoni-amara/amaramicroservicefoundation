@@ -1686,14 +1686,14 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 <div style="font-size:.64rem;color:#64748b;">Auto-calculated from each loan's disbursal date, EMI frequency and paid EMIs</div>
             </div>
             <div class="upcoming-emi-controls">
-                <div class="upcoming-emi-control date-control"><label>From Date</label><div class="upcoming-date-box"><input type="date" id="emi-schedule-from" class="upcoming-date-native" autocomplete="off" aria-label="From date" onchange="renderUpcomingEmiSchedule()"><button type="button" class="upcoming-date-btn" id="emi-schedule-from-btn" onclick="pickUpcomingDate('from')" aria-label="Open calendar for from date"><i class="fa-solid fa-calendar-days"></i></button></div></div>
-                <div class="upcoming-emi-control date-control"><label>To Date</label><div class="upcoming-date-box"><input type="date" id="emi-schedule-to" class="upcoming-date-native" autocomplete="off" aria-label="To date" onchange="renderUpcomingEmiSchedule()"><button type="button" class="upcoming-date-btn" id="emi-schedule-to-btn" onclick="pickUpcomingDate('to')" aria-label="Open calendar for to date"><i class="fa-solid fa-calendar-days"></i></button></div></div>
-                <div class="upcoming-emi-control"><label>Status</label><select id="emi-schedule-status" onchange="renderUpcomingEmiSchedule()"><option value="PENDING" selected>Upcoming + Pending + Due / Overdue</option><option value="DUE">Due / Overdue only</option><option value="PAID">Paid</option><option value="ALL">All in Range</option></select></div>
+                <div class="upcoming-emi-control date-control"><label>From Date</label><div class="upcoming-date-box"><input type="date" id="emi-schedule-from" class="upcoming-date-native" autocomplete="off" aria-label="From date" onchange="upcomingManualDates()"><button type="button" class="upcoming-date-btn" id="emi-schedule-from-btn" onclick="pickUpcomingDate('from')" aria-label="Open calendar for from date"><i class="fa-solid fa-calendar-days"></i></button></div></div>
+                <div class="upcoming-emi-control date-control"><label>To Date</label><div class="upcoming-date-box"><input type="date" id="emi-schedule-to" class="upcoming-date-native" autocomplete="off" aria-label="To date" onchange="upcomingManualDates()"><button type="button" class="upcoming-date-btn" id="emi-schedule-to-btn" onclick="pickUpcomingDate('to')" aria-label="Open calendar for to date"><i class="fa-solid fa-calendar-days"></i></button></div></div>
+                <div class="upcoming-emi-control"><label>Status</label><select id="emi-schedule-status" autocomplete="off" onchange="renderUpcomingEmiSchedule()"><option value="NONE">Select Status</option><option value="PENDING">Upcoming + Pending + Due / Overdue</option><option value="DUE">Due / Overdue only</option><option value="PAID">Paid</option><option value="ALL">All in Range</option></select></div>
             </div>
             <div class="upcoming-emi-controls" style="margin-top:7px;grid-template-columns:1fr 1.6fr 1.2fr;">
-                <div class="upcoming-emi-control"><label>Quick View</label><select id="emi-schedule-quick" onchange="applyUpcomingQuickView()"><option value="NONE">Select Quick View</option><option value="7">Today + Next 7 Days</option><option value="15">Today + Next 15 Days</option><option value="30">Today + Next 30 Days</option><option value="90">Today + Next 90 Days</option><option value="MONTH">This Month</option><option value="YEAR">This Year</option></select></div>
-                <div class="upcoming-emi-control"><label>Customer Search</label><input type="text" id="emi-schedule-search" placeholder="Name / ID / phone" oninput="renderUpcomingEmiSchedule()"></div>
-                <div class="upcoming-emi-control"><label>Collection Agent</label><select id="emi-collector-filter" onchange="renderUpcomingEmiSchedule()"><option value="NONE">Select Collector</option></select></div>
+                <div class="upcoming-emi-control"><label>Quick View</label><select id="emi-schedule-quick" autocomplete="off" onchange="applyUpcomingQuickView()"><option value="NONE">Select Quick View</option><option value="7">Today + Next 7 Days</option><option value="15">Today + Next 15 Days</option><option value="30">Today + Next 30 Days</option><option value="90">Today + Next 90 Days</option><option value="MONTH">This Month</option><option value="YEAR">This Year</option></select></div>
+                <div class="upcoming-emi-control"><label>Customer Search</label><input type="text" id="emi-schedule-search" autocomplete="off" placeholder="Name / ID / phone" oninput="renderUpcomingEmiSchedule()"></div>
+                <div class="upcoming-emi-control"><label>Collection Agent</label><select id="emi-collector-filter" autocomplete="off" onchange="renderUpcomingEmiSchedule()"><option value="NONE">Select Collector</option></select></div>
             </div>
             <div class="upcoming-emi-actions">
                 <button class="btn-header btn-blue" onclick="setUpcomingToday()"><i class="fa-solid fa-calendar-day"></i> Today</button>
@@ -7321,7 +7321,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         function deleteExpenseEntry(index) { if (confirm('Delete this expense entry?')) { const cat=state.expenses[index]?.category; state.expenses.splice(index,1); persist(); renderExpensesAndStaff(); if(cat && document.getElementById('modal-expense-detail').classList.contains('active')) openExpenseCategoryDetail(cat); } }
 
         // ================= UPCOMING EMI / COLLECTION SCHEDULE =================
-        let upcomingEmiInitialized = false;
+
         function mfIsoToday(){ const n=Date.now(), c=mfIsoToday._c; if(c && n-c.t<1000) return c.v; const d=new Date(n); const v=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); mfIsoToday._c={t:n,v}; return v; }
         function mfIsoAddDays(iso, days){ const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); if(!m) return ''; const d=new Date(Number(m[1]),Number(m[2])-1,Number(m[3])); d.setDate(d.getDate()+Number(days||0)); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
         function mfDaysBetween(a,b){ const x=new Date(a+'T00:00:00'), y=new Date(b+'T00:00:00'); return Math.round((y-x)/86400000); }
@@ -7433,14 +7433,26 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             try{ if(typeof el.showPicker==='function'){ el.showPicker(); return; } }catch(e){}
             try{ el.click(); }catch(e){}
         }
-        function initUpcomingEmiSchedule(){
-            const from=document.getElementById('emi-schedule-from'), to=document.getElementById('emi-schedule-to'); if(!from||!to) return;
-            populateUpcomingCollectorFilter();
-            if(!getUpcomingDateIso('from')) setUpcomingDate('from',mfIsoToday());
-            if(!getUpcomingDateIso('to')) setUpcomingDate('to',mfIsoAddDays(mfIsoToday(),7));
-            if(!upcomingEmiInitialized){ upcomingEmiInitialized=true; renderUpcomingEmiSchedule(); }
+        function upcomingManualDates(){
+            document.getElementById('emi-schedule-quick').value='NONE';
+            renderUpcomingEmiSchedule();
         }
-        function setUpcomingToday(){ const t=mfIsoToday(); setUpcomingDate('from',t); setUpcomingDate('to',t); renderUpcomingEmiSchedule(); }
+        function setUpcomingToday(){
+            const today=mfIsoToday();
+            setUpcomingDate('from',today); setUpcomingDate('to',today);
+            upcomingManualDates();
+        }
+        function upcomingFilters(){
+            const from=getUpcomingDateIso('from'), to=getUpcomingDateIso('to');
+            const status=document.getElementById('emi-schedule-status').value;
+            const collector=document.getElementById('emi-collector-filter').value;
+            const q=document.getElementById('emi-schedule-search').value.trim().toLowerCase();
+            let message='';
+            if(from && to && from>to) message='From Date must be on or before To Date.';
+            else if(!from || !to) message='Choose both dates or select a Quick View.';
+            else if(status==='NONE' || collector==='NONE') message='Choose a Status and Collection Agent. Choose All Collectors for the whole team.';
+            return {from,to,status,collector,q,message};
+        }
         function applyUpcomingQuickView(){
             const v=document.getElementById('emi-schedule-quick')?.value||'NONE', t=mfIsoToday(), d=new Date();
             if(v==='NONE'){
@@ -7459,19 +7471,51 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             renderUpcomingEmiSchedule();
         }
         function getCollectionAgents(){
-            return (state.staff||[]).filter(s=>/collection|agent|field/i.test(String(s.role||'')));
+            return (state.staff||[]).filter(s=>/collection|collector|agent|field/i.test(String(s.role||'')));
         }
         function populateUpcomingCollectorFilter(){
             const sel=document.getElementById('emi-collector-filter'); if(!sel) return;
-            const current=sel.value||'NONE', agents=getCollectionAgents();
-            sel.innerHTML='<option value="NONE">Select Collector</option><option value="ALL">All Collectors</option><option value="UNASSIGNED">Unassigned</option>' + agents.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
-            if([...sel.options].some(o=>o.value===current)) sel.value=current; else sel.value='NONE';
+            const current=sel.value || 'NONE';
+            const staffById=new Map((state.staff||[]).map(s=>[String(s.id),s]));
+            const agents=new Map(getCollectionAgents().map(s=>[String(s.id),s.name]));
+            const legacyNames=new Set();
+            for(const loan of state.loans||[]){
+                const id=String(loan.collectorId??'').trim(), name=String(loan.collectorName||'').trim();
+                if(id) agents.set(id,staffById.get(id)?.name || name || agents.get(id) || id);
+                else if(name) legacyNames.add(name);
+            }
+            const options=[new Option('Select Collector','NONE'),new Option('All Collectors','ALL'),new Option('Unassigned','UNASSIGNED')];
+            const byName=new Map();
+            for(const [id,name] of agents){
+                const key=String(name||id).trim().toLowerCase();
+                byName.set(key,byName.has(key)?null:id);
+                options.push(new Option(name||id,'id:'+id));
+            }
+            const aliases=new Map();
+            for(const name of legacyNames){
+                const key=name.toLowerCase();
+                if(aliases.has(key)) continue;
+                const id=byName.get(key);
+                const value=id?'id:'+id:'name:'+key;
+                aliases.set(key,value);
+                if(!id) options.push(new Option(byName.has(key)?name+' (name only)':name,value));
+            }
+            sel.replaceChildren(...options);
+            sel.value=options.some(o=>o.value===current)?current:'NONE';
+            upcomingCollectorAliases=aliases;
         }
+        let upcomingCollectorAliases=new Map();
         function loanCollectorName(loan){
-            if(loan.collectorId){ const s=(state.staff||[]).find(x=>x.id===loan.collectorId); if(s) return s.name; }
-            return loan.collectorName||'Unassigned';
+            const id=String(loan.collectorId??'').trim();
+            if(id){ const s=(state.staff||[]).find(x=>String(x.id)===id); if(s) return s.name; }
+            return String(loan.collectorName||'').trim() || id || 'Unassigned';
         }
-        function collectorMatches(loan, filter){ return filter!=='NONE' && (filter==='ALL' || (filter==='UNASSIGNED' ? !loan.collectorId && !loan.collectorName : loan.collectorId===filter || loan.collectorName===filter)); }
+        function collectorMatches(loan, filter){
+            if(filter==='ALL') return true;
+            const id=String(loan.collectorId??'').trim(), name=String(loan.collectorName||'').trim().toLowerCase();
+            const value=id?'id:'+id:name?upcomingCollectorAliases.get(name):'UNASSIGNED';
+            return value===filter;
+        }
         // Advanced collection accounting:
         // For every upcoming/current EMI, show ALL earlier unpaid contractual EMIs,
         // not just the first one. Partial money belongs to the next incomplete EMI
@@ -7543,8 +7587,9 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         }
 
         function mfUpcomingCustomerBook(fromIso,toIso,status,q,collector,scheduleCache){
-            const st=(!status||status==='NONE')?'PENDING':status;
-            const collFilter=(!collector||collector==='NONE')?'ALL':collector;
+            if(!fromIso || !toIso || fromIso>toIso || !status || status==='NONE' || !collector || collector==='NONE') return [];
+            const st=status;
+            const collFilter=collector;
             const todayIso=mfIsoToday();
             const customerMap=new Map();
             (state.loans||[]).forEach(loan=>{
@@ -7561,7 +7606,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     if(st==='DUE') return !r.paid && r.dueDate<=todayIso; // due today + overdue
                     return mfUpcomingStatus(r,todayIso)===st;
                 }).map(r=>({...r,upcomingStatus:mfUpcomingStatus(r,todayIso),overdueDays:mfUpcomingOverdueDays(r.dueDate,todayIso)}));
-                const previous=mfCollectionPreviousItemsForLoan(loan,fromIso,schedule);
+                const previous=st==='PAID'?[]:mfCollectionPreviousItemsForLoan(loan,fromIso,schedule).filter(r=>st!=='DUE'||r.dueDate<=todayIso);
 
                 // A closed/matured loan can have no current-range EMI but can still have
                 // an older unpaid balance. Keep that loan in the collection book.
@@ -7578,6 +7623,10 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             return Array.from(customerMap.values()).sort((a,b)=>a.firstDate.localeCompare(b.firstDate)||String(a.name).localeCompare(String(b.name)));
         }
 
+        function upcomingPaidDetail(rows){
+            const paid=rows.filter(r=>r.paid);
+            return paid.length?'Paid: '+paid.map(r=>'#'+Number(r.no)+' ('+formatToIndianDate(r.dueDate)+')').join(', '):'';
+        }
         function mfCollectionLoanBookCard(entry){
             const l=entry.loan,p=entry.product,current=entry.current.filter(r=>!r.paid),previous=entry.previous;
             const currentTotal=current.reduce((sum,r)=>sum+(Number(r.totalDue??r.emi)||0),0);
@@ -7606,7 +7655,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 </div>
                 <div class="mf-loan-book-contact mf-loan-book-contacts">${loanContactHtml}<div><small>Collector</small><b>${financeEsc(loanCollectorName(l))}</b></div></div>
                 <div class="mf-loan-book-grid">
-                    <div><small>Current / Selected Range</small><b>${currentText}</b></div>
+                    <div><small>Current / Selected Range</small><b>${current.length || !entry.current.length ? currentText : ''}</b> ${upcomingPaidDetail(entry.current)}</div>
                     <div><small>Previous Pending</small><b>${previousText}</b></div>
                     <div><small>Penalty Due</small><b>₹${previousPenalty.toLocaleString('en-IN')}</b></div>
                     <div class="mf-loan-book-total"><small>Collect Now</small><strong>₹${collectNow.toLocaleString('en-IN')}</strong></div>
@@ -7677,26 +7726,12 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 mfUpcomingPerfLast=Object.assign({measuredAt:new Date().toISOString(),durationMs:Number((end-perfStart).toFixed(2)),loanCount:Array.isArray(state.loans)?state.loans.length:0},extra||{});
             };
             populateUpcomingCollectorFilter();
-            // First open: give a usable default window instead of an empty book.
-            if(!upcomingEmiInitialized){
-                upcomingEmiInitialized=true;
-                if(!getUpcomingDateIso('from')) setUpcomingDate('from',mfIsoToday());
-                if(!getUpcomingDateIso('to')) setUpcomingDate('to',mfIsoAddDays(mfIsoToday(),7));
-                const qsel=document.getElementById('emi-schedule-quick');
-                if(qsel && (qsel.value||'NONE')==='NONE') qsel.value='7';
-            }
-            const from=getUpcomingDateIso('from'), to=getUpcomingDateIso('to');
-            const statusRaw=document.getElementById('emi-schedule-status')?.value||'PENDING',
-                  status=(!statusRaw||statusRaw==='NONE')?'PENDING':statusRaw,
-                  q=(document.getElementById('emi-schedule-search')?.value||'').trim().toLowerCase(),
-                  collectorRaw=document.getElementById('emi-collector-filter')?.value||'ALL',
-                  collector=(!collectorRaw||collectorRaw==='NONE')?'ALL':collectorRaw,
-                  today=mfIsoToday();
-            if(!from || !to || from>to){
+            const {from,to,status,q,collector,message}=upcomingFilters();
+            if(message){
                 const summary=document.getElementById('upcoming-emi-summary'), area=document.getElementById('upcoming-emi-results');
                 const collectorSummary=document.getElementById('upcoming-collector-summary'), priority=document.getElementById('upcoming-collection-priority');
                 mfUpcomingCancelChunks();
-                if(summary) summary.innerHTML='<div class="upcoming-emi-empty-state"><i class="fa-solid fa-calendar-days"></i><b>Select a valid date range</b><span>Choose a Quick View or enter From Date and To Date, then apply filters.</span></div>';
+                if(summary) summary.innerHTML=`<div class="upcoming-emi-empty-state"><i class="fa-solid fa-filter"></i><b>Select collection filters</b><span>${message}</span></div>`;
                 if(area) area.innerHTML=''; if(collectorSummary) collectorSummary.remove();
                 if(priority) priority.innerHTML='<div class="upcoming-empty compact-empty">No collection priority loaded for the current filters.</div>';
                 perfStop({state:'invalid-range',customers:0,rows:0});
@@ -7725,7 +7760,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const previousOutstanding=books.reduce((sum,b)=>sum+b.loans.reduce((n,e)=>n+e.previous.reduce((a,x)=>a+x.totalToClear,0),0),0);
 
             if(summary) summary.innerHTML=`
-                <div class="upcoming-emi-mini"><small>EMIs in Range</small><b>${allRows.filter(r=>!r.paid).length}</b></div>
+                <div class="upcoming-emi-mini"><small>EMIs in Range</small><b>${allRows.length}</b></div>
                 <div class="upcoming-emi-mini"><small>Customers</small><b>${clients}</b></div>
                 <div class="upcoming-emi-mini"><small>Due Today</small><b style="color:#fbbf24;">${due.length}</b></div>
                 <div class="upcoming-emi-mini"><small>Overdue</small><b style="color:#f87171;">${overdue.length}</b></div>
@@ -7740,43 +7775,43 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             if(!books.length){
                 mfUpcomingCancelChunks();
                 area.innerHTML=`<div class="upcoming-empty"><i class="fa-solid fa-calendar-xmark" style="font-size:1.5rem;margin-bottom:7px;"></i><br>No current or previous-pending EMI collection matches the selected filters.</div>`;
-                showCollectionPriority(true,scheduleCache);
+                showCollectionPriority(books);
                 perfStop({state:'empty',customers:0,rows:0});
                 return;
             }
             mfUpcomingRenderChunked(area, books.map(mfUpcomingCustomerBookCard));
-            showCollectionPriority(true,scheduleCache);
+            showCollectionPriority(books);
             perfStop({state:'ready',customers:books.length,rows:allRows.length});
         }
 
         function renderUpcomingCollectorSummary(rows){
             const old=document.getElementById('upcoming-collector-summary'); if(old) old.remove();
             const wrap=document.createElement('div'); wrap.id='upcoming-collector-summary'; wrap.className='upcoming-collector-summary';
-            const groups={}; rows.forEach(r=>{const key=loanCollectorName(r.loan); (groups[key] ||= {count:0,total:0,due:0,overdue:0,upcoming:0}); groups[key].count++; groups[key].total+=Number(r.emi)||0; if(r.upcomingStatus==='DUE')groups[key].due++; if(r.upcomingStatus==='OVERDUE')groups[key].overdue++; if(r.upcomingStatus==='UPCOMING')groups[key].upcoming++;});
+            const groups=Object.create(null); rows.forEach(r=>{const key=loanCollectorName(r.loan); (groups[key] ||= {count:0,total:0,due:0,overdue:0,upcoming:0}); groups[key].count++; groups[key].total+=Number(r.emi)||0; if(r.upcomingStatus==='DUE')groups[key].due++; if(r.upcomingStatus==='OVERDUE')groups[key].overdue++; if(r.upcomingStatus==='UPCOMING')groups[key].upcoming++;});
             const entries=Object.entries(groups).sort((a,b)=>b[1].total-a[1].total);
-            wrap.innerHTML=`<div class="upcoming-collector-title"><i class="fa-solid fa-user-group"></i> Collector-wise Collection</div>${entries.length?entries.map(([name,g])=>`<div class="upcoming-collector-row"><span><b>${name}</b><small>${g.count} EMI · ${g.overdue} overdue · ${g.due} due today · ${g.upcoming} upcoming</small></span><strong>₹${g.total.toLocaleString('en-IN')}</strong></div>`).join(''):'<div class="upcoming-collector-empty">No collection entries for the selected filters.</div>'}`;
+            wrap.innerHTML=`<div class="upcoming-collector-title"><i class="fa-solid fa-user-group"></i> Collector-wise Collection</div>${entries.length?entries.map(([name,g])=>`<div class="upcoming-collector-row"><span><b>${financeEsc(name)}</b><small>${g.count} EMI · ${g.overdue} overdue · ${g.due} due today · ${g.upcoming} upcoming</small></span><strong>₹${g.total.toLocaleString('en-IN')}</strong></div>`).join(''):'<div class="upcoming-collector-empty">No collection entries for the selected filters.</div>'}`;
             const sec=document.getElementById('upcoming-emi-section'), summary=document.getElementById('upcoming-emi-summary'); if(sec&&summary) sec.insertBefore(wrap,summary.nextSibling);
         }
 
-        function getCollectionPriorityRows(scheduleCache){
-            const today=mfIsoToday(), rows=[];
-            state.loans.forEach(loan=>{ if(loan.foreclosed)return; (scheduleCache?mfUpcomingScheduleRowsCached(loan,scheduleCache):mfLoanScheduleRows(loan)).forEach(r=>{ if(r.paid||r.dueDate>today)return; rows.push({...r,overdueDays:mfUpcomingOverdueDays(r.dueDate,today),priorityStatus:r.dueDate<today?'OVERDUE':'DUE TODAY'}); }); });
-            return rows.sort((a,b)=>b.overdueDays-a.overdueDays||a.dueDate.localeCompare(b.dueDate)||a.loan.name.localeCompare(b.loan.name));
-        }
-        function showCollectionPriority(silent=false, scheduleCache){
+        function showCollectionPriority(books){
             let box=document.getElementById('upcoming-collection-priority');
             if(!box){ const sec=document.getElementById('upcoming-emi-section'); if(!sec)return; box=document.createElement('div'); box.id='upcoming-collection-priority'; box.className='upcoming-priority compact'; sec.insertBefore(box,document.getElementById('upcoming-emi-summary')); }
-            const rows=getCollectionPriorityRows(scheduleCache), overdue=rows.filter(r=>r.priorityStatus==='OVERDUE'), todayRows=rows.filter(r=>r.priorityStatus==='DUE TODAY');
+            const today=mfIsoToday(), rows=[];
+            for(const book of books) for(const {loan,current,previous} of book.loans){
+                for(const r of [...previous,...current]){
+                    if(r.paid || r.dueDate>today) continue;
+                    rows.push({...r,loan,totalDue:r.totalToClear??r.totalDue,priorityStatus:r.dueDate<today?'OVERDUE':'DUE TODAY'});
+                }
+            }
+            rows.sort((a,b)=>b.overdueDays-a.overdueDays||a.dueDate.localeCompare(b.dueDate)||a.loan.name.localeCompare(b.loan.name));
+            const overdue=rows.filter(r=>r.priorityStatus==='OVERDUE'), todayRows=rows.filter(r=>r.priorityStatus==='DUE TODAY');
             const top=rows.slice(0,5);
             box.innerHTML=`<div class="upcoming-priority-head"><div><div class="upcoming-priority-title"><i class="fa-solid fa-bolt" style="color:#fbbf24;margin-right:5px;"></i> Collection Priority</div><div class="upcoming-priority-sub">Oldest overdue first · then today's dues</div></div><div class="upcoming-priority-counts"><span class="priority-pill overdue">${overdue.length} overdue</span><span class="priority-pill today">${todayRows.length} today</span></div></div>${top.length?`<div class="upcoming-priority-list compact-list">${top.map(r=>{const l=r.loan;const label=r.priorityStatus==='OVERDUE'?`${r.overdueDays}d overdue`:'Due today';const color=r.priorityStatus==='OVERDUE'?'#f87171':'#fbbf24';return `<div class="upcoming-priority-row compact-row"><div><div class="p-name">${financeEsc(l.name)}</div><div class="p-meta">${financeEsc(l.id)} · EMI #${r.no}</div></div><div class="p-date" style="color:${color};">${label}</div><div class="p-amt">₹${Number(r.totalDue ?? r.emi).toLocaleString('en-IN')}</div><div class="p-phone">${financeEsc(mfContactText(l.phone,l.phone2))}${mfGuarantorContactText(l)?` · G: ${financeEsc(mfGuarantorContactText(l))}`:''}</div><button class="btn-collect-sm" onclick="openCollectModal('${l.id}')">Collect</button></div>`;}).join('')}</div>`:'<div class="upcoming-empty compact-empty">No due or overdue EMI today.</div>'}${rows.length>5?`<div class="upcoming-priority-more">Showing 5 highest-priority cases of ${rows.length}. The selected schedule/print includes the complete collection list.</div>`:''}`;
         }
 
         function getUpcomingExportRows(scheduleCache){
-            const from=getUpcomingDateIso('from')||mfIsoToday(), to=getUpcomingDateIso('to')||from,
-                  status=document.getElementById('emi-schedule-status')?.value||'UPCOMING',
-                  q=(document.getElementById('emi-schedule-search')?.value||'').trim().toLowerCase(),
-                  collector=document.getElementById('emi-collector-filter')?.value||'ALL',
-                  rows=[];
+            const {from,to,status,q,collector,message}=upcomingFilters(), rows=[];
+            if(message) return rows;
             mfUpcomingCustomerBook(from,to,status,q,collector,scheduleCache).forEach(book=>{
                 book.loans.forEach(entry=>{
                     entry.current.forEach(r=>rows.push({...r,customerBookKey:book.customerKey,previousItems:entry.previous}));
@@ -7790,52 +7825,44 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             return Array.from(map.values());
         }
         async function exportUpcomingEmiExcel(){
+            const {from,to,status,q,collector,message}=upcomingFilters();
+            if(message){alert(message);return;}
             try{await mfEnsureXlsxLibrary();}catch(e){alert(e.message||String(e));return;}
             if(typeof XLSX==='undefined'){alert('Excel library is not available.');return;}
             const scheduleCache=new Map();
-            const rows=getUpcomingExportRows(scheduleCache);
+            const books=mfUpcomingCustomerBook(from,to,status,q,collector,scheduleCache);
             const data=[[
                 'Customer','Loan Type','Loan ID','Collector','Customer Mobile 1','Customer Mobile 2','Guarantor Mobile 1','Guarantor Mobile 2','Disbursal Mode','Product','Disbursal Date','Maturity Date',
                 'Current EMI No.','Current Due Date','Current EMI Amount','Status','Overdue Days',
                 'Previous Pending EMI Nos.','Previous Pending Balance','Previous Penalty Due','Previous Total Outstanding',
                 'Selected-Range EMI Total','Total to Clear Previous + Selected Range'
             ]];
-            const groups=new Map();
-            rows.forEach(r=>{if(!groups.has(r.loan.id))groups.set(r.loan.id,[]);groups.get(r.loan.id).push(r);});
-            groups.forEach(group=>{
-                const first=group[0], l=first.loan, p=first.product;
-                const a=mfCollectionAttentionForRow(first, mfUpcomingScheduleRowsCached(first.loan, scheduleCache)), prev=a?a.items:[],
-                      prevBalance=prev.reduce((s,x)=>s+x.balance,0), prevPenalty=prev.reduce((s,x)=>s+x.penaltyDue,0),
-                      rangeTotal=group.reduce((s,r)=>s+(Number(r.totalDue??r.emi)||0),0);
+            books.forEach(book=>book.loans.forEach(({loan:l,product:p,current,previous:prev})=>{
+                const prevBalance=prev.reduce((s,x)=>s+x.balance,0), prevPenalty=prev.reduce((s,x)=>s+x.penaltyDue,0);
+                const rangeTotal=current.filter(r=>!r.paid).reduce((s,r)=>s+(Number(r.totalDue??r.emi)||0),0);
+                const group=current.length?current:[{no:'',dueDate:'',upcomingStatus:'Previous pending only',overdueDays:''}];
                 group.forEach((r,rowIdx)=>data.push([
                     l.name,mfLoanTypeLabel(l),l.id,loanCollectorName(l),l.phone||'',l.phone2||'',l.guarantorPhone||'',(l.guarantorPhone2||l.guarantorSecondaryPhone||''),mfDisbursalModeLabel(l.disbursalMode,l.disbursalPaymentMeta),p.name||l.product,
                     l.disbursalDate,mfLoanScheduleDueIso(l,Number(p.tenure)||0),r.no,r.dueDate,Number(r.totalDue??r.emi)||0,
                     r.upcomingStatus,r.overdueDays,prev.map(x=>`#${x.no}`).join(', '),rowIdx===0?prevBalance:0,rowIdx===0?prevPenalty:0,rowIdx===0?prevBalance+prevPenalty:0,
                     rowIdx===0?rangeTotal:0,rowIdx===0?prevBalance+prevPenalty+rangeTotal:0
                 ]));
-            });
+            }));
             const wb=XLSX.utils.book_new(), ws=XLSX.utils.aoa_to_sheet(data);
             ws['!cols']=[18,16,12,18,15,15,16,16,28,24,13,13,10,13,15,14,12,24,18,16,22,20,28].map(w=>({wch:w}));
             XLSX.utils.book_append_sheet(wb,ws,'Collection_Sheet');
             XLSX.writeFile(wb,`${state.bizName.replace(/\s+/g,'_')}_Upcoming_EMI_Collection.xlsx`);
         }
-        function getCollectionPriorityForPrint(from,to,collector){
-            const rows=[], collFilter=(!collector||collector==='NONE')?'ALL':collector;
-            state.loans.forEach(loan=>{if(loan.foreclosed||loan.postMaturitySettlement||!collectorMatches(loan,collFilter))return;mfLoanScheduleRows(loan).forEach(r=>{if(!r.paid&&r.dueDate<=to&&r.dueDate<from)rows.push({...r,priorityStatus:'OVERDUE',overdueDays:mfUpcomingOverdueDays(r.dueDate,mfIsoToday())});});});
-            return rows.sort((a,b)=>b.overdueDays-a.overdueDays||a.dueDate.localeCompare(b.dueDate)||a.loan.name.localeCompare(b.loan.name));
-        }
         function printUpcomingEmiSchedule(){
+            const {from,to,status,q,collector,message}=upcomingFilters();
+            if(message){alert(message);return;}
             const printWindow=window.open('','_blank');
             if(!printWindow){alert('Please allow pop-ups to print the document.');return;}
             try{
-                const from=getUpcomingDateIso('from')||mfIsoToday(), to=getUpcomingDateIso('to')||from,
-                      status=document.getElementById('emi-schedule-status')?.value||'UPCOMING',
-                      q=(document.getElementById('emi-schedule-search')?.value||'').trim().toLowerCase(),
-                      collector=document.getElementById('emi-collector-filter')?.value||'ALL',
-                      title='Staff Collection Sheet — Upcoming EMIs & Pending Recovery',
+                const title='Staff Collection Sheet — Upcoming EMIs & Pending Recovery',
                       scheduleCache=new Map(),
                       books=mfUpcomingCustomerBook(from,to,status,q,collector,scheduleCache);
-                const collectorLabel=(!collector||collector==='NONE'||collector==='ALL')?'All Collectors':collector==='UNASSIGNED'?'Unassigned':loanCollectorName({collectorId:collector});
+                const collectorLabel=document.getElementById('emi-collector-filter').selectedOptions[0].text;
                 let rangeTotal=0,previousTotal=0,penaltyTotal=0,unpaidRangeCount=0;
 
                 const bodyRows=books.map(book=>{
@@ -7868,7 +7895,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                         loanRows+=`<tr class="${previous.length?'attention-row':''}">
                             ${idx===0?`<td rowspan="${entries.length}" class="mf-customer-print-cell"><b>${financeEsc(mainLoan.name||customer.name||l.name||'-')}</b><br><span class="muted">Main Account: ${financeEsc(mfContactText(mainLoan.phone,mainLoan.phone2))}</span><br><span class="muted">${entries.length} loan account${entries.length>1?'s':''}</span></td>`:''}
                             <td><b>${financeEsc(mfLoanTypeLabel(l))} · ${financeEsc(l.id)}</b><br><span class="muted">${financeEsc(p.name||l.product||'-')} · Collector: ${financeEsc(loanCollectorName(l))}</span><br><span class="muted">${loanContacts}</span></td>
-                            <td>${currentText}<br><span class="muted">Disbursed ${formatToIndianDate(l.disbursalDate)} · Maturity ${formatToIndianDate(mfLoanScheduleDueIso(l,Number(p.tenure)||0))}</span></td>
+                            <td>${current.length || !entry.current.length ? currentText : ''} ${upcomingPaidDetail(entry.current)}<br><span class="muted">Disbursed ${formatToIndianDate(l.disbursalDate)} · Maturity ${formatToIndianDate(mfLoanScheduleDueIso(l,Number(p.tenure)||0))}</span></td>
                             <td>${prevText}</td>
                             <td>${previousPenalty?'₹'+previousPenalty.toLocaleString('en-IN'):'₹0'}</td>
                             <td class="money">₹${collectNow.toLocaleString('en-IN')}</td>
