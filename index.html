@@ -52,12 +52,12 @@
   window.addEventListener('load',function(){if(!valid()&&window.mfXlsxLibraryStatus.state!=='unavailable')window.mfLoadXlsxFallback(0);else if(valid())window.mfXlsxLibraryStatus.state='ready';});
 })();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" onload="window.mfValidateXlsxLibrary&&window.mfValidateXlsxLibrary()" onerror="window.mfLoadXlsxFallback&&window.mfLoadXlsxFallback(0)"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" onload="window.mfValidateXlsxLibrary&&window.mfValidateXlsxLibrary()" onerror="window.mfLoadXlsxFallback&&window.mfLoadXlsxFallback(0)"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <!-- Firebase Real-Time Sync (fast, no re-login needed, works across mobile + laptop) -->
-    <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
     <style>
         :root {
             --bg-body: #090d16;
@@ -1750,12 +1750,11 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                         <div class="mf-phaseb-head"><b><i class="fa-solid fa-phone-volume" style="color:#fbbf24;"></i> Follow-up Queue</b><span style="font-size:.59rem;color:#64748b;">PTP-linked only</span></div>
                         <div class="mf-phaseb-follow-controls">
                             <input id="mf-phaseb-follow-search" type="search" placeholder="Search customer, phone, guarantor, Loan ID, product…" oninput="renderPhaseBFollowUps()" autocomplete="off">
-                            <select id="mf-phaseb-follow-sort" onchange="renderPhaseBFollowUps()"><option value="DUE_ASC">Due Date ↑</option><option value="DUE_DESC">Due Date ↓</option><option value="CREATED_DESC">Newest Task</option></select>
                             <button class="mf-phaseb-mini mf-phaseb-reset" onclick="resetPhaseBFollowFilters()"><i class="fa-solid fa-rotate-left"></i> Reset</button>
                         </div>
                         <div class="mf-phaseb-export-actions">
-                            <button class="mf-phaseb-mini" onclick="mfPhaseBExportFollowUpsPDF(false)"><i class="fa-solid fa-file-pdf"></i> Follow-up PDF</button>
-                            <button class="mf-phaseb-mini" onclick="mfPhaseBExportFollowUpsExcel(false)"><i class="fa-solid fa-file-excel"></i> Follow-up Excel</button>
+                            <button class="mf-phaseb-mini" onclick="mfPhaseBExportFollowUpsPDF()"><i class="fa-solid fa-file-pdf"></i> Follow-up PDF</button>
+                            <button class="mf-phaseb-mini" onclick="mfPhaseBExportFollowUpsExcel()"><i class="fa-solid fa-file-excel"></i> Follow-up Excel</button>
                         </div>
                         <div id="mf-phaseb-follow-result-count" class="mf-phaseb-result-count"></div>
                         <div id="mf-phaseb-followup-list" class="mf-phaseb-list"></div>
@@ -3435,7 +3434,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 <div id="mf-phaseb-new-ptp-fields" class="full mf-phaseb-new-ptp-fields" style="display:none;"><div class="mf-phaseb-new-ptp-grid"><div><label>New Promise Date</label><input id="mf-phaseb-new-ptp-date" type="date"></div><div><label>New Promise Amount — exact entered value</label><input id="mf-phaseb-new-ptp-amount" type="text" inputmode="decimal" placeholder="Enter committed amount" autocomplete="off"></div></div><div class="mf-phaseb-search-note" style="margin-top:7px;">The new Promise Date and amount create a new PTP history record and its linked Follow-up Queue task. The previous PTP remains permanently in history and is no longer actionable.</div></div>
                 <div class="full"><label>Outcome Notes</label><textarea id="mf-phaseb-follow-notes" placeholder="Record what actually happened. New dates / new promises are linked automatically from this outcome."></textarea></div>
             </div>
-            <div style="display:flex;gap:7px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px;"><button class="btn-header" onclick="closeModal('modal-phaseb-followup')">Cancel</button><button class="btn-header btn-blue" onclick="savePhaseBFollowUpOutcome()"><i class="fa-solid fa-check"></i> Save Outcome</button></div>
+            <div style="display:flex;gap:7px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px;"><button class="btn-header" onclick="closeModal('modal-phaseb-followup')">Cancel</button></div>
         </div>
     </div>
         </div>
@@ -3657,12 +3656,15 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             if(mode==='CUSTOM') return mfIsoAddDays(loan.disbursalDate,mfProductCycleDays(p));
             return mfIsoAddDays(loan.disbursalDate,mfProductCycleDays(p));
         }
-        function mfLoanFirstDueIso(loan){
+        function mfLoanFirstDueIsoCalc(loan){
             const p=loan ? state.products[loan.product] : null;
             if(!loan || !p || !loan.disbursalDate) return '';
             const candidate=String(loan.firstDueDate||loan.fixedDueDate||'');
             return /^\d{4}-\d{2}-\d{2}$/.test(candidate) ? candidate : mfDefaultFirstDueIso(loan);
         }
+        // Due dates and splits are only ever requested in full schedule sweeps, and the whole
+        // schedule is cached instead. Keeping these two uncached avoids paying for 43,560
+        // redundant memo keys on a 1,500-loan cold pass, so they stay as plain functions.
         function mfLoanScheduleDueIso(loan, installmentNo){
             const p=loan ? state.products[loan.product] : null;
             const n=Math.max(1,Number(installmentNo)||1);
@@ -3678,7 +3680,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const days=mfProductEffectiveDays(p);
             return interest>0 ? (interest*30/days) : 0;
         }
-        function mfPreEmiDetails(loan){
+        function mfPreEmiDetailsCalc(loan){
             const p=loan ? state.products[loan.product] : null;
             if(!loan || !p || !loan.disbursalDate) return {days:0,interest:0,defaultFirstDue:'',firstDueDate:'',monthlyInterest:0};
             const defaultFirstDue=mfDefaultFirstDueIso(loan);
@@ -3956,6 +3958,10 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         }
         async function idbPutSnapshot(candidate,stillCurrent,restoreHistory=null){
             if(!mfDbReady) throw new Error('Local database is still opening. Keep this tab open.');
+            // Capture the mutation epoch before the (multi-megabyte) clone. The fingerprint is
+            // computed from that exact clone, so the live fingerprint cache can be seeded with it
+            // and the next cloud reconcile does not serialise the whole database a second time.
+            const epochAtClone=mfStateMutationEpoch;
             const savedState=candidate ?? mfCloneStateForPersistence();
             const commit=async()=>{
                 const db=await openMfDb();
@@ -3983,6 +3989,9 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 });
                 mfLocalRevision=revision;
                 mfPerfV2JournalCount=0;
+                if(mfStateMutationEpoch===epochAtClone && payload.stateFingerprint){
+                    mfLocalFingerprintCache={epoch:epochAtClone,value:payload.stateFingerprint};
+                }
                 try{
                     localStorage.setItem('MF_V2_LOCAL_SNAPSHOT_READY','1');
                     localStorage.setItem('MF_V2_LOCAL_SNAPSHOT_HASH',payload.stateFingerprint);
@@ -4070,8 +4079,11 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             // Performance V2: when the incremental journal is compacted, the current
             // snapshot already contains the exact authoritative state. Reuse that snapshot
             // instead of cloning/stringifying the whole live state again.
-            const snap=await idbGetSnapshot();
             if(!force && mfPerfV2JournalCount>0) return null;
+            // Fast path: an unchanged database must not read the whole multi-megabyte snapshot
+            // out of IndexedDB merely to discover that no new version needs to be stored.
+            if(!force && mfLastVersionFingerprint && mfLocalStateFingerprint()===mfLastVersionFingerprint) return null;
+            const snap=await idbGetSnapshot();
             let fingerprint=String(snap?.stateFingerprint||'');
             let sourceState=snap?.state||null;
             if(force && mfPerfV2JournalCount>0){ fingerprint=mfStateFingerprint(state); sourceState=mfCloneStateForBackup(); }
@@ -4081,10 +4093,22 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const rec={id:'v-'+now.getTime()+'-'+Math.random().toString(36).slice(2,8),version:1,createdAt:now.toISOString(),reason:String(reason||'AUTO'),state:sourceState||mfCloneStateForBackup()};
             await new Promise((resolve,reject)=>{const tx=db.transaction(MF_IDB_HISTORY_STORE,'readwrite');tx.objectStore(MF_IDB_HISTORY_STORE).put(rec);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Backup version save failed'));});
             mfLastVersionFingerprint=fingerprint;
-            const all=await new Promise((resolve,reject)=>{const tx=db.transaction(MF_IDB_HISTORY_STORE,'readonly');const r=tx.objectStore(MF_IDB_HISTORY_STORE).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error||new Error('Backup history read failed'));});
-            all.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
-            const remove=all.slice(MF_VERSION_BACKUP_LIMIT);
-            if(remove.length){ await new Promise((resolve,reject)=>{const tx=db.transaction(MF_IDB_HISTORY_STORE,'readwrite');remove.forEach(x=>tx.objectStore(MF_IDB_HISTORY_STORE).delete(x.id));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Backup cleanup failed'));}); }
+            // Retention trim: read keys only. Loading every stored version with getAll()
+            // de-serialised up to 30 complete database copies (hundreds of MB on a large
+            // portfolio) only to delete the oldest one. Version ids embed their creation
+            // millisecond, so descending id order is descending age; anything unexpected
+            // falls back to the previous createdAt sort.
+            const storedKeys=await new Promise((resolve,reject)=>{const tx=db.transaction(MF_IDB_HISTORY_STORE,'readonly');const r=tx.objectStore(MF_IDB_HISTORY_STORE).getAllKeys();r.onsuccess=()=>resolve((r.result||[]).map(String));r.onerror=()=>reject(r.error||new Error('Backup history read failed'));});
+            let removeIds;
+            if(storedKeys.every(id=>/^v-\d{13}-/.test(id))){
+                storedKeys.sort((a,b)=>a<b?1:a>b?-1:0);
+                removeIds=storedKeys.slice(MF_VERSION_BACKUP_LIMIT);
+            }else{
+                const all=await new Promise((resolve,reject)=>{const tx=db.transaction(MF_IDB_HISTORY_STORE,'readonly');const r=tx.objectStore(MF_IDB_HISTORY_STORE).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error||new Error('Backup history read failed'));});
+                all.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+                removeIds=all.slice(MF_VERSION_BACKUP_LIMIT).map(x=>x.id);
+            }
+            if(removeIds.length){ await new Promise((resolve,reject)=>{const tx=db.transaction(MF_IDB_HISTORY_STORE,'readwrite');removeIds.forEach(id=>tx.objectStore(MF_IDB_HISTORY_STORE).delete(id));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Backup cleanup failed'));}); }
             return rec;
         }
         async function idbListVersionedBackups(){
@@ -4157,6 +4181,84 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             }
         }
         function mfScaleResetDirty(){ mfScaleDirty.loans.clear(); mfScaleDirtyLoanRefs.clear(); mfScaleDirty.products.clear(); mfScaleDirty.staff.clear(); mfScaleDirty.expenses.clear(); mfScaleDirty.borrowings.clear(); mfScaleDirty.shell=false; mfScaleDirty.full=false; }
+        // ================= HOT-PATH MEMOISATION (PERFORMANCE ONLY) =================
+        // The dashboard, reconciliation and recovery screens ask the same pure questions
+        // about the same loan many times in one render: "what is the pending balance?",
+        // "what is the contractual schedule?", "is it overdue?". On a 1,500-loan portfolio a
+        // single KPI refresh used to rebuild the identical amortisation schedule 1,452 times
+        // and evaluate the identical due date 43,560 times.
+        //
+        // Every entry below is keyed by the live state-mutation epoch (and by today's date
+        // where the answer depends on the calendar). Any write through the state proxy bumps
+        // that epoch, which discards the whole cache, so a cached value can only ever describe
+        // the exact database version that is currently on screen. No formula, rounding rule,
+        // status definition, storage path or security check is changed here: the original
+        // implementations still compute every value, just once instead of dozens of times.
+        const mfMemoIdx=new WeakMap();
+        function mfMemoMap(owner){
+            let m=mfMemoIdx.get(owner);
+            const epoch=mfStateMutationEpoch;
+            if(!m || m._e!==epoch){ m=new Map(); m._e=epoch; mfMemoIdx.set(owner,m); }
+            return m;
+        }
+        function mfMemoNum(owner,key,compute){
+            const m=mfMemoMap(owner);
+            if(m.has(key)) return m.get(key);
+            const value=compute(); m.set(key,value); return value;
+        }
+        function mfLoanFirstDueIso(loan){
+            if(!loan || typeof loan!=='object') return mfLoanFirstDueIsoCalc(loan);
+            return mfMemoNum(loan,'firstDue',()=>mfLoanFirstDueIsoCalc(loan));
+        }
+        function mfPreEmiDetails(loan){
+            if(!loan || typeof loan!=='object') return mfPreEmiDetailsCalc(loan);
+            return Object.assign({},mfMemoNum(loan,'preEmi',()=>mfPreEmiDetailsCalc(loan)));
+        }
+        function getLoanPending(loan){
+            if(!loan || typeof loan!=='object') return getLoanPendingCalc(loan);
+            return mfMemoNum(loan,'pending',()=>getLoanPendingCalc(loan));
+        }
+        function mfLoanScheduleRows(loan){
+            if(!loan || typeof loan!=='object') return mfLoanScheduleRowsCalc(loan);
+            const rows=mfMemoNum(loan,'scheduleRows',()=>mfLoanScheduleRowsCalc(loan));
+            // Callers sort/filter this list, so hand out a fresh array shell while the row
+            // objects themselves stay shared and are never mutated by any consumer.
+            return rows.slice();
+        }
+        function mfLoanOperationalStatus(loan){
+            if(!loan || typeof loan!=='object') return mfLoanOperationalStatusCalc(loan);
+            return mfMemoNum(loan,'status|'+mfIsoToday(),()=>mfLoanOperationalStatusCalc(loan));
+        }
+        function mfLoanOperationalStatusInfo(loan){
+            if(!loan || typeof loan!=='object') return mfLoanOperationalStatusInfoCalc(loan);
+            return Object.assign({},mfMemoNum(loan,'statusInfo|'+mfIsoToday(),()=>mfLoanOperationalStatusInfoCalc(loan)));
+        }
+        function mfPrincipalRecoveredThrough(loan,cutoff){
+            if(!loan || typeof loan!=='object') return mfPrincipalRecoveredThroughCalc(loan,cutoff);
+            return mfMemoNum(loan,'prin|'+String(cutoff),()=>mfPrincipalRecoveredThroughCalc(loan,cutoff));
+        }
+        // Payment-level memos: the reporting split of one receipt is a pure function of that
+        // receipt. Reconciliation, the growth chart, the finance report and the statement all
+        // ask for the same split of the same receipt in one render.
+        const mfPaymentPartsMemo=new WeakMap();
+        function mfPaymentReportingParts(pay){
+            if(!pay || typeof pay!=='object') return mfPaymentReportingPartsCalc(pay);
+            const hit=mfPaymentPartsMemo.get(pay);
+            if(hit && hit.e===mfStateMutationEpoch) return hit.v;
+            const value=mfPaymentReportingPartsCalc(pay);
+            mfPaymentPartsMemo.set(pay,{e:mfStateMutationEpoch,v:value});
+            return value;
+        }
+        const mfPenaltyReceiptsMemo=new WeakMap();
+        function mfRecordedPenalties(loan){
+            if(!loan || typeof loan!=='object') return mfRecordedPenaltiesCalc(loan);
+            const hit=mfPenaltyReceiptsMemo.get(loan);
+            if(hit && hit.e===mfStateMutationEpoch) return hit.v;
+            const value=mfRecordedPenaltiesCalc(loan);
+            mfPenaltyReceiptsMemo.set(loan,{e:mfStateMutationEpoch,v:value});
+            return value;
+        }
+
         function mfScaleWrapObject(value,kind='',id='',seen=new WeakMap()){
             if(!value || typeof value!=='object') return value;
             if(mfScaleWrappedProxies.has(value)) return value;
@@ -4203,11 +4305,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 }
             }
             return proxy;
-        }
-        function mfScaleInstallStateProxy(){
-            if(mfScaleStateProxyInstalled || !state || typeof state!=='object') return;
-            mfScaleProxySuspend=true;
-            try{ mfScaleRawRoot=state;state=mfScaleWrapObject(state); mfScaleStateProxyInstalled=true; } finally { mfScaleProxySuspend=false; }
         }
         function mfScaleReinstallStateProxy(){
             mfStateMutationEpoch++;mfLocalFingerprintCache.epoch=-1;
@@ -4637,7 +4734,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             });
         }
         let mfLoanMasterPerfLast=null;
-        function mfGetLoanMasterPerformance(){return mfLoanMasterPerfLast?{...mfLoanMasterPerfLast}:null;}
         async function mfGetLoanMasterDiagnostics(){
             let meta=null,metaError=null;
             try{meta=await mfScaleGetMeta('entity_mirror');}catch(e){metaError=String(e?.message||e);}
@@ -4783,7 +4879,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         // The scalable local index remains local-only. Cloud writes are owned exclusively
         // by the Clean Firebase Sync Engine below. No legacy mirror/timer is allowed to write.
         function mfScaleScheduleMirror(){ return; }
-        async function mfScaleMirrorToFirebase(){ return; }
         // ================= END CLEAN SYNC BOUNDARY =================
 
         async function initializeSecureStorage(){
@@ -4908,7 +5003,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         function cryptoRandomId(){try{if(crypto?.getRandomValues){const a=new Uint32Array(2);crypto.getRandomValues(a);return a[0].toString(36)+a[1].toString(36);} }catch(e){} return Math.random().toString(36).slice(2,12);}
         function mfV2DocId(code){return MF_SYNC_V2_PREFIX+String(code||'').trim();}
         function mfV2Root(){return mfFirestoreDb.collection('secure_microfinance_business').doc(mfV2DocId(mfFirebaseSyncCode));}
-        function mfV2Col(kind){return mfV2Root().collection('structured_v1_'+kind);}
         function mfV2SafeClone(x){
           // Keep JSON clone semantics here: Firestore payloads must continue to drop
           // undefined properties and normalize Date values exactly as before.
@@ -4958,14 +5052,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         }
         window.mfRunFirestoreEntitySizeDiagnostics=mfRunFirestoreEntitySizeDiagnostics;
 
-        function mfV2EntityRows(kind){
-          if(kind==='loans') return (state.loans||[]).map(x=>{const y=mfV2SafeClone(x); delete y.id; delete y._ownerUid; delete y._syncMeta; return {id:String(x.id),row:y};});
-          if(kind==='products') return Object.entries(state.products||{}).map(([id,x])=>{const y=mfV2SafeClone(x);delete y.id;delete y._ownerUid;delete y._syncMeta;return {id:String(id),row:y};});
-          return (state[kind]||[]).map(x=>{const y=mfV2SafeClone(x);delete y.id;delete y._ownerUid;delete y._syncMeta;return {id:String(x.id),row:y};});
-        }
-        function mfV2PaymentRows(){
-          const out=[];(state.loans||[]).forEach(l=>(Array.isArray(l.payments)?l.payments:[]).forEach((p,i)=>{const y=mfV2SafeClone(p);delete y._ownerUid;delete y.loanId;delete y.paymentIndex;out.push({id:String(l.id)+'-'+i,loanId:String(l.id),paymentIndex:i,row:y});}));return out;
-        }
         function mfV2Shell(){
           // Build the lightweight shell directly. Cloning the entire state and deleting
           // entity collections afterwards synchronously duplicates every loan/payment
@@ -4999,14 +5085,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         }
         window.mfRunPerformanceDiagnostics=mfRunPerformanceDiagnostics;
         // Read-only capability snapshot for report/export regression review.
-        window.mfRunExportCompatibilityDiagnostics=function(){
-          const xlsxAvailable=typeof XLSX!=='undefined'&&!!XLSX?.utils?.book_new&&typeof XLSX?.writeFile==='function';
-          const xlsxLibraryStatus=window.mfXlsxLibraryStatus||{state:xlsxAvailable?'ready':'not-loaded',source:'unknown',attempts:[]};
-          const printAvailable=typeof window.print==='function';
-          const scripts=[...document.scripts].map(x=>x.src).filter(Boolean);
-          const reportTables=[...document.querySelectorAll('table')].filter(t=>t.offsetParent!==null).length;
-          return {at:new Date().toISOString(),xlsxAvailable,printAvailable,visibleTableCount:reportTables,scriptDependencies:scripts.filter(u=>/xlsx|jspdf|html2canvas/i.test(u)),pdfMode:'Browser print dialog / Save as PDF',jsPdfAvailable:typeof window.jspdf!=='undefined'||typeof window.jsPDF!=='undefined',html2canvasAvailable:typeof window.html2canvas==='function'};
-        };
         function mfV2Fingerprint(){return mfLocalStateFingerprint();}
         function mfV2DirtyAt(){return Date.parse(localStorage.getItem('MF_LOCAL_DIRTY_AT_V2')||'')||0;}
         function mfV2MarkDirty(){try{localStorage.setItem('MF_LOCAL_DIRTY_AT_V2',new Date().toISOString());}catch(e){}}
@@ -5110,7 +5188,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
           if(push){push.disabled=!(connected&&(baseline||mfQuotaPaused()));push.innerHTML='<i class="fa-solid fa-arrows-rotate"></i> Sync Now';}
           if(pull)pull.disabled=!(connected&&baseline);
         }
-        function mfFirebaseErrorLabel(err,action='Firebase operation'){return mfV2Error(err,action);}
         function mfSetKnownCloudVersion(v){try{localStorage.setItem('MF_V2_FINAL_CLEAN_CLOUD_VERSION',String(Number(v)||0));}catch(e){}}
         function mfV2NextVersion(cloudVersion){return Math.max(Number(cloudVersion)||0,Number(localStorage.getItem('MF_V2_FINAL_CLEAN_LOCAL_VERSION')||0))+1;}
         async function mfV2GetRootServer(){
@@ -5476,7 +5553,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             if(mfSyncAgain && !mfQuotaWait()){mfSyncAgain=false;clearTimeout(mfSyncRetry);mfSyncRetry=setTimeout(()=>mfV2Reconcile('queued').catch(()=>{}),0);}
           }
         }
-        function scheduleFirebasePush(){clearTimeout(mfFirebasePushTimer);mfV2MarkDirty();mfV2SetStatus('Saved on this device · waiting for cloud confirmation. Keep this tab open.',true);mfFirebasePushTimer=setTimeout(()=>mfV2Reconcile('scheduled').catch(e=>mfV2SetStatus(mfV2Error(e,'Automatic sync'),true)),0);}
+        function scheduleFirebasePush(){clearTimeout(mfFirebasePushTimer);mfV2MarkDirty();mfV2SetStatus('Saved on this device · waiting for cloud confirmation. Keep this tab open.',true);mfFirebasePushTimer=setTimeout(()=>mfV2Reconcile('scheduled').catch(e=>mfV2SetStatus(mfV2Error(e,'Automatic sync'),true)),600);}
         async function pushStateToFirebase(silent=false){
           const retry=!silent && mfDbReady && mfV2LocalStateReady && mfFirebaseUser && mfQuotaPaused() && localStorage.getItem('MF_CLEAR_ALL_DATA_PENDING')!=='1';
           if(retry && (mfCleanSyncBusy || !mfQuotaManualRetry()))return false;
@@ -5628,13 +5705,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         }
 
         // Explicit recovery-baseline command. Google Drive restore code can call this after a verified restore.
-        window.AMARA_SYNC_V2={
-          version:'AMARA-SYNC-V2-FINAL-CLEAN',
-          initializeFromThisDevice:async function(){return mfV2PublishVerifiedDriveBaseline('explicit-baseline');},
-          push:()=>mfV2Reconcile('manual'),
-          pull:()=>mfV2PullFromServer(false),
-          status:()=>({connected:!!(mfFirestoreDb&&mfFirebaseSyncCode&&mfFirebaseUser),baseline:mfV2BaselineReady(),hash:mfV2Fingerprint(),cloudHash:mfV2LastHash()})
-        };
         // ================== END CLEAN FIREBASE SYNC ENGINE V2 ==================
 
 // ================== SECURE EDITION CORE ==================
@@ -5649,13 +5719,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         function mfAuthStatus(msg, warning=false){
             const el=document.getElementById('mf-auth-status');
             if(el){el.textContent=msg;el.style.color=warning?'#fde68a':'#a7f3d0';}
-        }
-        function mfSetSecureSyncEnabled(on){
-            mfSecureSyncEnabled=true;
-            try{localStorage.setItem('MF_SECURE_SYNC_ENABLED','1');}catch(e){}
-            const note=document.getElementById('mf-secure-sync-note');
-            if(note) note.textContent='Secure Sync is mandatory in the production build. Firebase Authentication + the production Firestore Rules are required for cloud reads/writes.';
-            const cb=document.getElementById('mf-secure-sync-enabled'); if(cb) cb.checked=true;
         }
         function mfInitAuth(){
             try{
@@ -5771,8 +5834,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             }catch(e){console.error(e);mfAuthStatus('⚠️ Account creation failed: '+(e.message||e),true);}
         }
         async function mfAuthSignOut(){try{if(mfFirebaseAuth) await mfFirebaseAuth.signOut(); clearPersistedGoogleAccessToken(); googleDriveFileId=null; googleDriveFolderId=null; updateSecureCloudStatus();}catch(e){console.error(e);}}
-        function mfCurrentCloudIdentity(){return mfFirebaseUser?{uid:mfFirebaseUser.uid,email:mfFirebaseUser.email||''}:null;}
-        function mfSecurityStamp(){return {schema:'MF-SECURE-EDITION-1',clientVersion:'secure-edition-1',updatedByUid:mfFirebaseUser?.uid||null,updatedByDevice:mfFirebaseDeviceId,updatedAt:firebase?.firestore?.Timestamp?.now?firebase.firestore.Timestamp.now():new Date()};}
         function mfLocalAudit(action,detail){
             try{
                 const key='MF_SECURITY_AUDIT_LOCAL'; const a=JSON.parse(localStorage.getItem(key)||'[]');
@@ -5822,12 +5883,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const value=mfStateFingerprintObject(state);
             if(value){mfLocalFingerprintCache={epoch:mfStateMutationEpoch,value};}
             return value;
-        }
-        function mfCloudPayloadFingerprint(data){
-            try{return data?.payload?mfStateFingerprintObject(JSON.parse(data.payload)):'';}catch(e){return '';}
-        }
-        function mfRecordLocalVersion(){
-            try{localStorage.setItem('MF_LOCAL_STATE_VERSION',JSON.stringify({at:new Date().toISOString(),fingerprint:mfLocalStateFingerprint()}));}catch(e){}
         }
         // Initialize Firebase Auth after the existing Firebase app has been created.
         window.addEventListener('load',()=>setTimeout(mfInitAuth,0));
@@ -6565,6 +6620,16 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const out={paidP,paidI,paidG,paidCount:reps.length,repayments:reps,length:reps.length};
             mfBorrowingAggregateCache.set(b,out); return out;
         }
+        let mfFinanceAuditCache={epoch:-1,value:null};
+        // The reconciliation panel re-runs the finance-report engine purely as an independent
+        // cross-check. Reusing that result inside the same state version removes a complete
+        // second pass over every loan and payment without changing what is compared.
+        function mfFinanceAuditSnapshot(){
+            if(mfFinanceAuditCache.value && mfFinanceAuditCache.epoch===mfStateMutationEpoch) return mfFinanceAuditCache.value;
+            const value=getFinanceSnapshot({});
+            mfFinanceAuditCache={epoch:mfStateMutationEpoch,value};
+            return value;
+        }
         function mfFinancialReconciliation(){
             const day=mfIsoToday();
             if(mfFinancialReconciliationCache && mfFinancialReconciliationDay===day) return mfFinancialReconciliationCache;
@@ -6628,7 +6693,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             // ---- Independent cross-checks (do NOT reuse the sums above) ----
             // 1) Second calculation engine: the finance-report snapshot is built by different code from the dashboard totals.
             try{
-                const snap=getFinanceSnapshot({});
+                const snap=mfFinanceAuditSnapshot();
                 [['gross','Gross revenue'],['lenderCost','Lender cost'],['opex','Operating expenses'],['net','Net surplus'],['creditLoss','Principal write-off']].forEach(([k,label])=>{
                     if(Math.abs((Number(snap[k])||0)-(Number(out[k])||0))>0.005) issue('ENGINE_MISMATCH',`${label}: dashboard ₹${(Number(out[k])||0).toLocaleString('en-IN')} vs finance report ₹${(Number(snap[k])||0).toLocaleString('en-IN')}.`);
                 });
@@ -7337,7 +7402,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const old=payments[Number(installmentNo)-1];
             return old && !Number(old.installmentNo) && !old.dueDate ? old : null;
         }
-        function mfLoanScheduleRows(loan){
+        function mfLoanScheduleRowsCalc(loan){
             const p=state.products[loan.product];
             if(!p || !p.tenure || !loan.disbursalDate) return [];
             const payments=Array.isArray(loan.payments)?loan.payments:[];
@@ -7366,7 +7431,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         // Canonical account status. OVERDUE = one or more unpaid EMIs whose contractual due
         // date is before today. DUE = an unpaid EMI due today. Final maturity alone never makes
         // an account overdue when all scheduled installments have already been collected.
-        function mfLoanOperationalStatus(loan){
+        function mfLoanOperationalStatusCalc(loan){
             if(!loan) return 'ACTIVE';
             if(loan.foreclosed) return 'FORECLOSED';
             if(loan.postMaturitySettlement) return 'SETTLED';
@@ -7379,7 +7444,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             if(dueToday>0) return 'DUE';
             return 'ACTIVE';
         }
-        function mfLoanOperationalStatusInfo(loan){
+        function mfLoanOperationalStatusInfoCalc(loan){
             const status=mfLoanOperationalStatus(loan);
             if(['FORECLOSED','SETTLED','CLOSED'].includes(status))return {status,unpaidCount:0,overdueCount:0,dueTodayCount:0,firstUnpaidDueDate:'',oldestOverdueDueDate:'',overdueDays:0};
             const rows=mfLoanScheduleRows(loan), today=mfIsoToday();
@@ -7520,45 +7585,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         // For every upcoming/current EMI, show ALL earlier unpaid contractual EMIs,
         // not just the first one. Partial money belongs to the next incomplete EMI
         // (payments.length + 1) and is deducted only from that installment.
-        function mfCollectionPendingItems(row, scheduleArg){
-            // Reuse the schedule already built for this loan in the current render/export
-            // instead of rebuilding the whole amortisation schedule again.
-            const loan=row.loan, schedule=Array.isArray(scheduleArg)?scheduleArg:mfLoanScheduleRows(loan), payments=Array.isArray(loan.payments)?loan.payments:[];
-            // Group penalties once per loan instead of filtering the full penalty list for
-            // every single installment inside the loop below (output identical).
-            const penaltyByInstallment=new Map();
-            (getDuePenalties(loan)||[]).forEach(x=>{const n=Number(x.installmentNum); penaltyByInstallment.set(n,(penaltyByInstallment.get(n)||0)+(Number(x.amount)||0));});
-            const partialTargetNo=payments.length+1;
-            const partialAmount=Math.max(0,getLoanPartialSum(loan));
-            const items=[];
-            schedule.forEach(s=>{
-                if(s.no>=row.no || s.paid) return;
-                const scheduled=Number(s.totalDue ?? s.emi)||0;
-                const already=(s.no===partialTargetNo)?Math.min(partialAmount,scheduled):0;
-                const balance=Math.max(0,scheduled-already);
-                if(balance<=0) return;
-                const penaltyDue=penaltyByInstallment.get(Number(s.no))||0;
-                items.push({
-                    no:s.no,dueDate:s.dueDate,scheduled,already,balance,
-                    penaltyDue,totalToClear:balance+penaltyDue,
-                    overdueDays:mfUpcomingOverdueDays(s.dueDate,mfIsoToday())
-                });
-            });
-            return items;
-        }
-        function mfCollectionAttentionForRow(row, scheduleArg){
-            const items=mfCollectionPendingItems(row, scheduleArg);
-            const totalEmiBalance=items.reduce((s,x)=>s+x.balance,0);
-            const totalPenaltyDue=items.reduce((s,x)=>s+x.penaltyDue,0);
-            return items.length ? {
-                previous:items[0],
-                items,
-                pendingCount:items.length,
-                totalEmiBalance,
-                totalPenaltyDue,
-                totalToCollect:totalEmiBalance+totalPenaltyDue
-            } : null;
-        }
         function mfCollectionPreviousItemsForLoan(loan, fromIso, scheduleArg){
             // Reuse the schedule already built for this loan in the current render: this used
             // to rebuild the whole amortisation schedule a second time for every loan.
@@ -7691,7 +7717,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         }
 
         let mfUpcomingRenderToken=0, mfUpcomingChunkTimer=0, mfUpcomingPerfLast=null;
-        function mfGetUpcomingPerformance(){ return mfUpcomingPerfLast?{...mfUpcomingPerfLast}:null; }
         function mfUpcomingScheduleRowsCached(loan, cache){
             const key=String(loan?.id||'');
             if(!cache.has(key)) cache.set(key,mfLoanScheduleRows(loan));
@@ -7809,21 +7834,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             box.innerHTML=`<div class="upcoming-priority-head"><div><div class="upcoming-priority-title"><i class="fa-solid fa-bolt" style="color:#fbbf24;margin-right:5px;"></i> Collection Priority</div><div class="upcoming-priority-sub">Oldest overdue first · then today's dues</div></div><div class="upcoming-priority-counts"><span class="priority-pill overdue">${overdue.length} overdue</span><span class="priority-pill today">${todayRows.length} today</span></div></div>${top.length?`<div class="upcoming-priority-list compact-list">${top.map(r=>{const l=r.loan;const label=r.priorityStatus==='OVERDUE'?`${r.overdueDays}d overdue`:'Due today';const color=r.priorityStatus==='OVERDUE'?'#f87171':'#fbbf24';return `<div class="upcoming-priority-row compact-row"><div><div class="p-name">${financeEsc(l.name)}</div><div class="p-meta">${financeEsc(l.id)} · EMI #${r.no}</div></div><div class="p-date" style="color:${color};">${label}</div><div class="p-amt">₹${Number(r.totalDue ?? r.emi).toLocaleString('en-IN')}</div><div class="p-phone">${financeEsc(mfContactText(l.phone,l.phone2))}${mfGuarantorContactText(l)?` · G: ${financeEsc(mfGuarantorContactText(l))}`:''}</div><button class="btn-collect-sm" onclick="openCollectModal('${l.id}')">Collect</button></div>`;}).join('')}</div>`:'<div class="upcoming-empty compact-empty">No due or overdue EMI today.</div>'}${rows.length>5?`<div class="upcoming-priority-more">Showing 5 highest-priority cases of ${rows.length}. The selected schedule/print includes the complete collection list.</div>`:''}`;
         }
 
-        function getUpcomingExportRows(scheduleCache){
-            const {from,to,status,q,collector,message}=upcomingFilters(), rows=[];
-            if(message) return rows;
-            mfUpcomingCustomerBook(from,to,status,q,collector,scheduleCache).forEach(book=>{
-                book.loans.forEach(entry=>{
-                    entry.current.forEach(r=>rows.push({...r,customerBookKey:book.customerKey,previousItems:entry.previous}));
-                });
-            });
-            return rows.sort((a,b)=>a.dueDate.localeCompare(b.dueDate)||a.loan.name.localeCompare(b.loan.name)||String(a.loan.id).localeCompare(String(b.loan.id)));
-        }
-        function getUpcomingCustomerGroups(){
-            const rows=getUpcomingExportRows(), map=new Map();
-            rows.forEach(r=>{const key=r.customerBookKey||String(r.loan.customerKey||mfMakeCustomerKey(r.loan.name,r.loan.phone));if(!map.has(key))map.set(key,[]);map.get(key).push(r);});
-            return Array.from(map.values());
-        }
         async function exportUpcomingEmiExcel(){
             const {from,to,status,q,collector,message}=upcomingFilters();
             if(message){alert(message);return;}
@@ -7931,12 +7941,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             if (state.activeFilter !== 'ALL') state.activeFilter = 'ALL';
         }
 
-        function setFilter(filterCode) {
-            // Backward-compatible handler: no product chips are shown in Recovery Intelligence.
-            state.activeFilter = 'ALL';
-            renderProductFilters();
-            renderFeed();
-        }
 
         function getLoanMaturityDate(loan){
             const p=state.products[loan.product]; if(!p || !loan.disbursalDate) return null;
@@ -8346,7 +8350,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 };
             }
         }
-        function mfGetRecoveryPerformance(){return mfRecoveryPerfLast?{...mfRecoveryPerfLast}:null;}
 
         function mfRecoverySafeGroupKey(value){
             return String(value||'group').replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,70);
@@ -8464,10 +8467,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const v=String(el.value ?? '').trim();
             return v!=='' ? v : String(fallback);
         }
-        function mfSetExactText(id, value){
-            const el=document.getElementById(id); if(!el) return;
-            const v=String(value ?? ''); el.value=v; el.dataset.exactValue=v;
-        }
         function mfDecNormalize(v){
             let s=String(v??'').trim();
             if(!s) return '0';
@@ -8496,11 +8495,9 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             return mfDecNormalize((neg?'-':'')+out);
         }
         function mfDecAdd(a,b){ const A=mfDecToParts(a),B=mfDecToParts(b); const scale=Math.max(A.scale,B.scale); const an=BigInt(A.digits)*(10n**BigInt(scale-A.scale))*(A.neg?-1n:1n); const bn=BigInt(B.digits)*(10n**BigInt(scale-B.scale))*(B.neg?-1n:1n); let n=an+bn; const neg=n<0n; if(neg)n=-n; let out=n.toString(); if(scale){out=out.padStart(scale+1,'0');out=out.slice(0,-scale)+'.'+out.slice(-scale);} return mfDecNormalize((neg?'-':'')+out); }
-        function mfDecSub(a,b){ return mfDecAdd(a, (String(b).trim().startsWith('-')?String(b).trim().slice(1):'-'+String(b).trim())); }
         function mfDecPercentOf(base, pct){ return mfDecDiv(mfDecMul(base,pct),'100'); }
         function mfDecPercentFromAmount(base, amount){ return mfDecMul(mfDecDiv(amount,base),'100'); }
         function mfSafeNumber(v){ const n=Number(v); return Number.isFinite(n)?n:0; }
-        function mfRememberExactField(id){ const el=document.getElementById(id); if(el) el.dataset.exactValue=String(el.value??''); }
         // ================== END EXACT DECIMAL INPUT / CONVERSION CORE ==================
 
         function calcBorrowingUpfrontFields(source='') {
@@ -8921,9 +8918,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             return store(rows);
         }
 
-        function mfUpfrontCost(b) {
-            return (Number(b.processingFee)||0)+(Number(b.processingGst)||0)+(Number(b.otherCharges)||0)+(Number(b.otherGst)||0);
-        }
 
         function normalizeLenderModal(id){
             const m=document.getElementById(id);
@@ -9259,11 +9253,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         function mfGuarantorContactText(loan) {
             const g=mfContactText(loan?.guarantorPhone, loan?.guarantorPhone2 || loan?.guarantorSecondaryPhone);
             return g==='-' ? '' : g;
-        }
-        function mfAllContactText(loan) {
-            const c=mfContactText(loan?.phone, loan?.phone2);
-            const g=mfGuarantorContactText(loan);
-            return `Customer: ${c}${g ? ` · Guarantor: ${g}` : ''}`;
         }
         function mfDisbursalModeLabel(mode, paymentMeta=null) {
             const m=String(mode||'').trim();
@@ -9969,7 +9958,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             }
         }
 
-        function getLoanPending(loan) {
+        function getLoanPendingCalc(loan) {
             const p = state.products[loan.product];
             if (!p) return 0;
             if (loan.foreclosed || loan.postMaturitySettlement) return 0;
@@ -13110,19 +13099,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             if(!rows.length){box.innerHTML='<div class="mf-phaseb-empty">No PTP records match the current filter.</div>';return;}
             box.innerHTML=rows.map(r=>{const l=mfPhaseBLoan(r.loanId),st=mfPhaseBStatus(r),cls=st.toLowerCase();return `<div class="mf-phaseb-row"><div class="mf-phaseb-row-main"><div><div class="mf-phaseb-name">${financeEsc(l?.name||'Unknown customer')}</div><div class="mf-phaseb-meta">${financeEsc(l?.id||r.loanId||'-')} · ${financeEsc(l?.phone||'No phone')} · ${financeEsc(r.channel||'Phone')}</div></div><div class="mf-phaseb-value">Promise<br><b>${financeEsc(mfPhaseBDateLabel(r.promisedDate))}</b></div><div class="mf-phaseb-value">Amount<br><b>${financeEsc(mfPhaseBAmountText(r))}</b></div><div class="mf-phaseb-value">Follow-up<br><b>${financeEsc(mfPhaseBDateLabel(r.nextFollowUpDate))}</b></div><div><span class="mf-phaseb-status ${cls}">${financeEsc(st)}</span></div></div><div class="mf-phaseb-meta" style="margin-top:6px;">${financeEsc(r.notes||'No note')}</div><div class="mf-phaseb-actions" style="margin-top:6px;"><button class="mf-phaseb-mini" onclick="mfPhaseBEditPTP('${financeEsc(r.id)}')">Edit</button>${st!=='KEPT'?`<button class="mf-phaseb-mini" onclick="mfPhaseBSetPTPStatus('${financeEsc(r.id)}','KEPT')">Mark Kept</button>`:''}${st!=='BROKEN'?`<button class="mf-phaseb-mini" onclick="mfPhaseBSetPTPStatus('${financeEsc(r.id)}','BROKEN')">Broken</button>`:''}<button class="mf-phaseb-mini" onclick="mfPhaseBSetPTPStatus('${financeEsc(r.id)}','CANCELLED')">Cancel</button><button class="mf-phaseb-mini" onclick="mfPhaseBDeletePTP('${financeEsc(r.id)}')">Delete</button></div></div>`;}).join('');
         }
-        function openPhaseBAddFollowUp(ptpId=''){
-            mfPhaseBEnsureState();mfPhaseBPopulateLoanSelect('mf-phaseb-follow-loan');const l=document.getElementById('mf-phaseb-follow-loan');if(ptpId){const p=state.ptps.find(x=>String(x.id)===String(ptpId));if(p&&l)l.value=p.loanId;}
-            document.getElementById('mf-phaseb-follow-date').value=mfPhaseBToday();document.getElementById('mf-phaseb-follow-channel').value='Phone';document.getElementById('mf-phaseb-follow-reason').value=ptpId?'PTP Reminder':'Due EMI Follow-up';document.getElementById('mf-phaseb-follow-notes').value='';mfPhaseBRefreshFollowPTPSelect(ptpId);document.getElementById('modal-phaseb-followup').classList.add('active');
-        }
-        function mfPhaseBRefreshFollowPTPSelect(selected=''){
-            const el=document.getElementById('mf-phaseb-follow-ptp');if(!el)return;const loanId=document.getElementById('mf-phaseb-follow-loan')?.value||'';const rows=state.ptps.filter(x=>!loanId||String(x.loanId)===String(loanId));el.innerHTML='<option value="">No PTP</option>'+rows.map(x=>`<option value="${financeEsc(x.id)}">${financeEsc(mfPhaseBDateLabel(x.promisedDate))} · ${financeEsc(mfPhaseBAmountText(x))} · ${financeEsc(mfPhaseBStatus(x))}</option>`).join('');if(selected)el.value=selected;}
-        function savePhaseBFollowUp(){
-            mfPhaseBEnsureState();const loanId=String(document.getElementById('mf-phaseb-follow-loan')?.value||'').trim(),l=mfPhaseBLoan(loanId),date=String(document.getElementById('mf-phaseb-follow-date')?.value||'');if(!l||!mfPhaseBValidDate(date)){alert('Please select a valid loan and follow-up date.');return;}const now=new Date().toISOString();state.recoveryFollowUps.push({id:'FU-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),loanId,customerKey:mfPhaseBCustomerForLoan(l),dueDate:date,channel:String(document.getElementById('mf-phaseb-follow-channel')?.value||'Phone'),reason:String(document.getElementById('mf-phaseb-follow-reason')?.value||'Other'),ptpId:String(document.getElementById('mf-phaseb-follow-ptp')?.value||''),notes:String(document.getElementById('mf-phaseb-follow-notes')?.value||'').trim(),status:'OPEN',createdAt:now,updatedAt:now});persist();closeModal('modal-phaseb-followup');renderPhaseB();
-        }
-        function mfPhaseBCompleteFollowUp(id,status='DONE'){
-            const r=state.recoveryFollowUps.find(x=>String(x.id)===String(id));if(!r)return;r.status=status;r.completedAt=new Date().toISOString();r.updatedAt=r.completedAt;persist();renderPhaseB();
-        }
-        function mfPhaseBDeleteFollowUp(id){if(!confirm('Delete this follow-up record? It has no effect on financial calculations.'))return;state.recoveryFollowUps=state.recoveryFollowUps.filter(x=>String(x.id)!==String(id));persist();renderPhaseB();}
         function renderPhaseBFollowUps(){
             const box=document.getElementById('mf-phaseb-followup-list');if(!box)return;const q=String(document.getElementById('mf-phaseb-follow-search')?.value||'').trim();if(!q){box.innerHTML='<div class="mf-phaseb-empty">Search customer, phone, guarantor or Loan ID to load the Follow-up Queue.</div>';const c=document.getElementById('mf-phaseb-follow-result-count');if(c)c.textContent='';return;}const today=mfPhaseBToday();const ts=norm(q).split(' ').filter(Boolean);const rows=state.recoveryFollowUps.filter(r=>String(r.status||'OPEN')==='OPEN'&&ts.every(t=>searchHay(mfPhaseBLoan(r.loanId)).includes(t))).slice().sort((a,b)=>String(a.dueDate||'').localeCompare(String(b.dueDate||''))||String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
             const c=document.getElementById('mf-phaseb-follow-result-count');if(c)c.textContent=rows.length?`${rows.length} open PTP-linked follow-up${rows.length===1?'':'s'} found`:'No matching open follow-up found';
@@ -13374,7 +13350,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             return mfReportingYears(basis).map(y=>({value:y,label:basis==='financial'?`FY ${y}-${String(Number(y)+1).slice(-2)}`:y}));
         }
         function mfNormalizeReportFilters(filters={}){ return {year:String(filters.year||'').trim(),basis:String(filters.basis||'calendar').toLowerCase()==='financial'?'financial':'calendar'}; }
-        function mfReportHasFilters(filters={}){ return !!String(filters.year||'').trim(); }
         function mfAnnualBounds(year,basis='calendar'){
             const y=Number(year); const financial=String(basis||'calendar').toLowerCase()==='financial';
             if(!Number.isFinite(y))return {start:'',end:'',priorStart:'',priorEnd:'',basis:financial?'financial':'calendar'};
@@ -13384,7 +13359,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         }
         function mfReportPeriodFilter(filters={}){ const f=mfNormalizeReportFilters(filters),b=mfAnnualBounds(f.year,f.basis); return {from:b.start,to:b.end}; }
         function mfReportPeriodLabel(filters={}){ const f=mfNormalizeReportFilters(filters); if(!f.year)return 'No Reporting Year Selected'; const b=mfAnnualBounds(f.year,f.basis); return f.basis==='financial'?`Financial Year ${f.year}-${String(Number(f.year)+1).slice(-2)} (${formatToIndianDate(b.start)} – ${formatToIndianDate(b.end)})`:`Calendar Year ${f.year} (${formatToIndianDate(b.start)} – ${formatToIndianDate(b.end)})`; }
-        function mfYearFilter(year,basis='calendar'){ return {...mfReportPeriodFilter({year,basis})}; }
         function mfPeriodMatch(date,filters={}){ if(!date)return false; const v=String(date).slice(0,10); if(filters.from||filters.to){if(filters.from&&v<filters.from)return false;if(filters.to&&v>filters.to)return false;return true;} const f=mfNormalizeReportFilters(filters),b=mfAnnualBounds(f.year,f.basis); return !!(b.start&&v>=b.start&&v<=b.end); }
 
         function mfResolveDisbursalMode(loan){
@@ -13402,10 +13376,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             if(n==='cash') return {key:'Cash',label:'Cash',source:v};
             return {key:v,label:v,source:v};
         }
-        function mfResolveTransactionMode(mode){
-            const v=String(mode??'').trim();
-            return v||'Mode Not Recorded';
-        }
         // Expand a completed EMI into its real dated contributions for period reporting.
         // Principal/interest/pre-EMI are allocated proportionally to each contribution; the
         // final part receives any rounding remainder. Penalty is a separate receipt and stays
@@ -13415,7 +13385,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             return Number(loan.disbursalPaymentMeta?.transactionAmount ?? product.netDisbursement ??
                 Math.max(0,(Number(product.amount)||0)-(Number(product.fileCharge)||0)));
         }
-        function mfRecordedPenalties(loan){
+        function mfRecordedPenaltiesCalc(loan){
             const receipts=(loan.penaltyReceipts||[]).filter(row=>Number(row.amount)>0);
             const totals=new Map();
             for(const row of receipts){
@@ -13444,7 +13414,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 (Number(loan.foreclosed?loan.foreclosureData?.settlementAmount:loan.postMaturitySettlement?.actualReceived)||0);
         }
 
-        function mfPaymentReportingParts(pay){
+        function mfPaymentReportingPartsCalc(pay){
             if(!pay)return [];
             const baseAmount=Math.max(0,Number(pay.amount)||0), parts=Array.isArray(pay.parts)?pay.parts.filter(x=>(Number(x?.amount)||0)>0):[];
             if(!parts.length)return [{...pay,date:String(pay.date||'').slice(0,10),partIndex:1,partCount:1}];
@@ -13477,7 +13447,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             let total=0; (Array.isArray(parts)?parts:[]).forEach(x=>{if(x?.date && String(x.date).slice(0,10)<=cutoff)total+=Math.max(0,Number(x?.amount)||0);});
             return Math.min(Math.max(0,Number(cap)||0),total);
         }
-        function mfPrincipalRecoveredThrough(loan,cutoff){
+        function mfPrincipalRecoveredThroughCalc(loan,cutoff){
             if(!loan||!cutoff)return 0;
             const product=state.products?.[loan.product]||{},principalLimit=Math.max(0,Number(product.amount)||0);
             let total=0;
@@ -13670,72 +13640,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 if(to===b.end)break;
             }
             return rows;
-        }
-        function mfBuildAnnualPaymentSourceRows(r){
-            // One row per recorded transaction. Component detail is compactly summarized inside
-            // the row so a mixed payment never looks like multiple separate loan disbursals.
-            const rows=[];
-            const esc=v=>financeEsc(v==null||v===''?'—':String(v));
-            const fmt=v=>money(Number(v)||0);
-            const methodLabel=mode=>{
-                const n=String(mode||'Mode Not Recorded').toLowerCase();
-                if(n.includes('mixed')||n.includes('cash + upi'))return 'Mixed Payment';
-                if(n==='bank cheque'||n.includes('cheque')||n.includes('demand draft'))return 'Cheque / Demand Draft';
-                if(n.includes('bank transfer')||n==='bank')return 'Bank Transfer';
-                if(n==='upi'||n.includes('upi'))return 'UPI';
-                if(n==='cash')return 'Cash';
-                return String(mode||'Mode Not Recorded');
-            };
-            const add=(date,type,who,mode,amount,meta)=>{
-                const comps=(Array.isArray(meta?.components)?meta.components:[]).filter(c=>(Number(c.amount)||0)>0);
-                const componentTotal=comps.reduce((sum,c)=>sum+(Number(c.amount)||0),0);
-                // For a mixed disbursal, show the actual amount allocated to payment channels.
-                // The gross loan amount remains in the main financial report; withheld file charge
-                // is not fabricated as an unallocated payment component.
-                const isDisbursal=String(type)==='Loan disbursal';
-                const displayAmount=Number(amount)||0;
-                const modeText=comps.length?'Mixed Payment':methodLabel(mode);
-                const banks=[],upis=[],refs=[],parts=[];
-                if(comps.length){
-                    comps.forEach(c=>{
-                        const cm=methodLabel(c.mode),v=Number(c.amount)||0;
-                        parts.push(`${cm} ${fmt(v)}`);
-                        const bn=String(c.bankNameSnapshot||c.bankName||'').trim(),masked=String(c.accountMaskedSnapshot||'').trim();
-                        if(bn)banks.push(bn+(masked?' · '+masked:''));
-                        const app=String(c.upiAppSnapshot||c.upiApp||'').trim(),uid=String(c.upiIdSnapshot||c.upiId||'').trim();
-                        if(app||uid)upis.push([app,uid].filter(Boolean).join(' · '));
-                        const ref=String(c.reference||c.ref||c.chequeNo||'').trim();if(ref)refs.push(ref);
-                    });
-                } else {
-                    const bn=String(meta?.bankNameSnapshot||meta?.bankName||'').trim(),masked=String(meta?.accountMaskedSnapshot||'').trim();
-                    if(bn)banks.push(bn+(masked?' · '+masked:''));
-                    const app=String(meta?.upiAppSnapshot||meta?.upiApp||'').trim(),uid=String(meta?.upiIdSnapshot||meta?.upiId||'').trim();if(app||uid)upis.push([app,uid].filter(Boolean).join(' · '));
-                    const ref=String(meta?.reference||meta?.ref||meta?.chequeNo||'').trim();if(ref)refs.push(ref);
-                }
-                const sourceStatus=modeText==='Cash'?'Cash source':(banks.length||upis.length?'Source recorded':(modeText==='Mixed Payment'?'Partial source details':'Source details missing'));
-                rows.push(`<tr><td>${esc(date)}</td><td>${esc(type)}</td><td>${esc(who)}</td><td>${esc(modeText)}${parts.length?`<div class="mf-source-components">${parts.map(esc).join(' · ')}</div>`:''}</td><td class="num">${fmt(displayAmount)}</td><td>${esc([...new Set(banks)].join(' / '))}</td><td>${esc([...new Set(upis)].join(' / '))}</td><td>${esc([...new Set(refs)].join(' / '))}</td><td>${esc(sourceStatus)}</td></tr>`);
-            };
-            (state.loans||[]).forEach(l=>{
-                const p=state.products?.[l.product]||{};
-                const disbDate=String(l.disbursalDate||'').slice(0,10);
-                if(disbDate&&mfPeriodMatch(disbDate,{year:r.year,basis:r.basis}))add(disbDate,'Loan disbursal',`${l.name||'Customer'} · ${l.id||''}`,mfResolveDisbursalMode(l).label,mfNetLoanPayout(l,p),l.disbursalPaymentMeta);
-                (l.payments||[]).forEach(pay=>{
-                    const parts=Array.isArray(pay.parts)&&pay.parts.length?pay.parts:[{date:pay.date,amount:pay.amount,mode:pay.mode,paymentMeta:pay.paymentMeta}];
-                    parts.forEach(part=>{const date=String(part.date||pay.date||'').slice(0,10);if(date&&mfPeriodMatch(date,{year:r.year,basis:r.basis}))add(date,parts.length>1?'Partial EMI contribution':'EMI / collection',`${l.name||'Customer'} · ${l.id||''}`,part.mode||pay.mode,part.amount,part.paymentMeta||pay.paymentMeta);});
-                });
-                (l.pendingParts||[]).forEach(part=>{if(mfPeriodMatch(part.date,{year:r.year,basis:r.basis}))add(part.date,'Uncompleted partial EMI',`${l.name||'Customer'} · ${l.id||''}`,part.mode,part.amount,part.paymentMeta);});
-                mfRecordedPenalties(l).forEach(p=>{if(mfPeriodMatch(p.receivedDate,{year:r.year,basis:r.basis}))add(p.receivedDate,'Penalty receipt',l.name+' · '+l.id,p.mode,p.amount,p.paymentMeta);});
-                const fd=l.foreclosureData;if(fd){const parts=Array.isArray(fd.partialPaymentParts)&&fd.partialPaymentParts.length?fd.partialPaymentParts:((Number(fd.partialAmountAlreadyCollected)||0)>0?[{date:fd.settlementDate,amount:fd.partialAmountAlreadyCollected,mode:'Mode Not Recorded',paymentMeta:null}]:[]);parts.forEach(part=>{if(mfPeriodMatch(part.date,{year:r.year,basis:r.basis}))add(part.date,'Partial EMI before foreclosure',`${l.name||'Customer'} · ${l.id||''}`,part.mode,part.amount,part.paymentMeta);});if(mfPeriodMatch(fd.settlementDate,{year:r.year,basis:r.basis}))add(fd.settlementDate,'Foreclosure',`${l.name||'Customer'} · ${l.id||''}`,fd.mode,fd.settlementAmount,fd.paymentMeta);}
-                const pm=l.postMaturitySettlement;if(pm){const parts=Array.isArray(pm.partialPaymentParts)&&pm.partialPaymentParts.length?pm.partialPaymentParts:((Number(pm.partialAmountAlreadyCollected)||0)>0?[{date:pm.settlementDate,amount:pm.partialAmountAlreadyCollected,mode:'Mode Not Recorded',paymentMeta:null}]:[]);parts.forEach(part=>{if(mfPeriodMatch(part.date,{year:r.year,basis:r.basis}))add(part.date,'Partial EMI before settlement',`${l.name||'Customer'} · ${l.id||''}`,part.mode,part.amount,part.paymentMeta);});if(mfPeriodMatch(pm.settlementDate,{year:r.year,basis:r.basis}))add(pm.settlementDate,'Post-maturity settlement',`${l.name||'Customer'} · ${l.id||''}`,pm.mode,pm.actualReceived,pm.paymentMeta);}
-            });
-            (state.borrowings||[]).forEach(b=>{
-                if(mfPeriodMatch(b.date,{year:r.year,basis:r.basis}))add(b.date,'Borrowing receipt',b.lenderName||b.name||b.id||'Lender',b.receivedMode||b.mode,mfBorrowingReceived(b),b.receivedPaymentMeta||b.paymentMeta);
-                (b.repayments||[]).forEach(x=>{if(mfPeriodMatch(x.date,{year:r.year,basis:r.basis}))add(x.date,'Lender repayment',b.lenderName||b.name||b.id||'Lender',x.mode,mfLenderPaidAmount(x),x.paymentMeta);});
-            });
-            (state.expenses||[]).forEach(x=>{if(mfPeriodMatch(x.date,{year:r.year,basis:r.basis}))add(x.date,'Expense',x.desc||x.category||'Business expense',x.mode,x.amount,x.paymentMeta);});
-            (state.staff||[]).forEach(st=>(st.salaryPayments||[]).forEach(x=>{if(mfPeriodMatch(x.date,{year:r.year,basis:r.basis}))add(x.date,'Payroll',st.name||'Staff',x.mode,x.amount,x.paymentMeta);}));
-            if(!rows.length)return '<tr><td colspan="9">No dated payment-source records in the selected period.</td></tr>';
-            return rows.sort((a,b)=>a.localeCompare(b)).join('');
         }
 
 
@@ -14422,8 +14326,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const countRows=(arr)=>arr.map(x=>`<tr><td>${financeEsc(x[0])}</td><td>${Number(x[1]||0).toLocaleString('en-IN')}</td></tr>`).join('');
             const metricRows=(arr,countLabels=[])=>arr.map(x=>`<tr><td>${financeEsc(x[0])}</td><td>${countLabels.includes(x[0])?Number(x[1]||0).toLocaleString('en-IN'):money(x[1])}</td></tr>`).join('');
             // Presentation-only visual summaries. They consume already-calculated report values and never write to financial state.
-            const visualBars=(items,kind='money',title='At a glance')=>{const valid=(items||[]).map(x=>({label:String(x.label??''),value:Number(x.value)||0}));if(!valid.length)return '';const max=Math.max(0,...valid.map(x=>Math.abs(x.value)));const fmt=v=>kind==='count'?Math.round(v).toLocaleString('en-IN'):money(v);return `<div class="mf-viz-card"><div class="mf-viz-title">${financeEsc(title)}</div>${valid.map(x=>{const w=max?Math.max(0,Math.min(100,Math.abs(x.value)/max*100)):0;return `<div class="mf-viz-row"><div class="mf-viz-meta"><span>${financeEsc(x.label)}</span><b>${x.value<0?'−':''}${fmt(Math.abs(x.value))}</b></div><div class="mf-viz-track"><span class="${x.value<0?'mf-viz-negative':''}" style="width:${w.toFixed(2)}%"></span></div></div>`;}).join('')}</div>`;};
-            const compareVisual=(items)=>{const valid=(items||[]).filter(x=>Number.isFinite(Number(x[1]))&&Number.isFinite(Number(x[2]))).slice(0,5);if(!valid.length)return '';const max=Math.max(0,...valid.flatMap(x=>[Math.abs(Number(x[1])||0),Math.abs(Number(x[2])||0)]));return `<div class="mf-viz-card"><div class="mf-viz-title">Current vs Previous Period</div>${valid.map(x=>`<div class="mf-viz-row"><div class="mf-viz-meta"><span>${financeEsc(x[0])}</span><b>${compared(x[0],x[1])} / ${compared(x[0],x[2])}</b></div><div class="mf-viz-pair"><span style="width:${max?Math.abs(Number(x[1])||0)/max*100:0}%"></span><i style="width:${max?Math.abs(Number(x[2])||0)/max*100:0}%"></i></div></div>`).join('')}<div class="mf-viz-legend"><span><i></i>Current</span><span><i></i>Previous</span></div></div>`;};
             const compared=(label,v)=>label==='Loan Accounts Disbursed'?Number(v||0).toLocaleString('en-IN'):money(v);
             const compRows=r.compareMetrics.map(x=>`<tr><td>${financeEsc(x[0])}</td><td>${compared(x[0],x[1])}</td><td>${compared(x[0],x[2])}</td><td>${compared(x[0],x[3])}</td><td>${pct(x[4])}</td></tr>`).join('');
             const monthRows=r.monthly.map(x=>`<tr><td>${financeEsc(x.month)}</td><td>${Number(x.accounts||0).toLocaleString('en-IN')}</td><td>${money(x.disbursed)}</td><td>${money(x.collections)}</td><td>${money(x.principal)}</td><td>${money(x.revenue)}</td><td>${money(x.lenderCost)}</td><td>${money(x.opex)}</td><td>${money(x.net)}</td></tr>`).join('');
@@ -14564,7 +14466,6 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             if(filters.month && d.slice(5,7)!==filters.month) return false;
             return true;
         }
-        function financeHasFilters(){ return !!(financeFilters.from||financeFilters.to||financeFilters.month||financeFilters.year); }
 
         function getFinanceSnapshot(filters=financeFilters){
             const hasFilters=!!(filters.from||filters.to||filters.month||filters.year);
@@ -15183,7 +15084,7 @@ window.addEventListener('online',()=>{try{
 // No blank startup state may be pushed or accepted as authoritative.
 </script>
 <style id="mf-phaseb-linked-workflow-patch">
-.mf-phaseb-follow-controls{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(145px,.75fr) auto;gap:6px;align-items:center;margin-bottom:6px}.mf-phaseb-follow-controls>*{min-width:0}.mf-phaseb-follow-controls input,.mf-phaseb-follow-controls select{width:100%;box-sizing:border-box;padding:8px 9px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid var(--border-subtle);color:#fff;font-size:.72rem}.mf-phaseb-reset{white-space:nowrap;height:34px;display:inline-flex;align-items:center;justify-content:center}.mf-phaseb-export-actions{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 8px;justify-content:flex-end}.mf-phaseb-loan-search-results{display:flex;flex-direction:column;gap:5px;margin-top:6px;max-height:210px;overflow:auto}.mf-phaseb-loan-search-item{padding:8px 9px;border:1px solid var(--border-subtle);border-radius:8px;background:rgba(255,255,255,.018);cursor:pointer}.mf-phaseb-loan-search-item:hover,.mf-phaseb-loan-search-item.selected{border-color:rgba(96,165,250,.55);background:rgba(59,130,246,.09)}.mf-phaseb-loan-search-item b{color:#fff;font-size:.69rem}.mf-phaseb-loan-search-item small{display:block;color:#94a3b8;font-size:.57rem;margin-top:2px;line-height:1.35}.mf-phaseb-selected-loan{margin-top:6px;padding:7px 9px;border-radius:8px;border:1px solid rgba(52,211,153,.2);background:rgba(52,211,153,.045);color:#cbd5e1;font-size:.61rem;line-height:1.4}.mf-phaseb-new-ptp-fields{padding:8px 9px;border:1px solid rgba(96,165,250,.18);border-radius:9px;background:rgba(96,165,250,.035)}.mf-phaseb-new-ptp-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}.mf-phaseb-history-only{padding:11px 12px;border:1px dashed rgba(96,165,250,.2);border-radius:9px;background:rgba(96,165,250,.025);color:#94a3b8;font-size:.64rem;line-height:1.5}.mf-phaseb-status.superseded{color:#c4b5fd;background:rgba(139,92,246,.08)}
+.mf-phaseb-follow-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;margin-bottom:6px}.mf-phaseb-follow-controls>*{min-width:0}.mf-phaseb-follow-controls input{width:100%;box-sizing:border-box;padding:8px 9px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid var(--border-subtle);color:#fff;font-size:.72rem}.mf-phaseb-reset{white-space:nowrap;height:34px;display:inline-flex;align-items:center;justify-content:center}.mf-phaseb-export-actions{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 8px;justify-content:flex-end}.mf-phaseb-loan-search-results{display:flex;flex-direction:column;gap:5px;margin-top:6px;max-height:210px;overflow:auto}.mf-phaseb-loan-search-item{padding:8px 9px;border:1px solid var(--border-subtle);border-radius:8px;background:rgba(255,255,255,.018);cursor:pointer}.mf-phaseb-loan-search-item:hover,.mf-phaseb-loan-search-item.selected{border-color:rgba(96,165,250,.55);background:rgba(59,130,246,.09)}.mf-phaseb-loan-search-item b{color:#fff;font-size:.69rem}.mf-phaseb-loan-search-item small{display:block;color:#94a3b8;font-size:.57rem;margin-top:2px;line-height:1.35}.mf-phaseb-selected-loan{margin-top:6px;padding:7px 9px;border-radius:8px;border:1px solid rgba(52,211,153,.2);background:rgba(52,211,153,.045);color:#cbd5e1;font-size:.61rem;line-height:1.4}.mf-phaseb-new-ptp-fields{padding:8px 9px;border:1px solid rgba(96,165,250,.18);border-radius:9px;background:rgba(96,165,250,.035)}.mf-phaseb-new-ptp-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}.mf-phaseb-history-only{padding:11px 12px;border:1px dashed rgba(96,165,250,.2);border-radius:9px;background:rgba(96,165,250,.025);color:#94a3b8;font-size:.64rem;line-height:1.5}.mf-phaseb-status.superseded{color:#c4b5fd;background:rgba(139,92,246,.08)}
 @media(max-width:700px){.mf-phaseb-follow-controls{grid-template-columns:1fr 1fr}.mf-phaseb-follow-controls input{grid-column:1/-1}.mf-phaseb-reset{width:100%}.mf-phaseb-new-ptp-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.mf-phaseb-follow-controls{grid-template-columns:1fr}.mf-phaseb-follow-controls input{grid-column:auto}.mf-phaseb-export-actions{justify-content:flex-start}}
 </style>
@@ -15197,40 +15098,24 @@ function searchHay(l){const p=state.products?.[l?.product]||{};return norm([l?.i
 function tokens(q){return norm(q).split(' ').filter(Boolean);}
 function setSelectedLoan(id){const sel=document.getElementById('mf-phaseb-ptp-loan');if(sel)sel.value=id;const l=mfPhaseBLoan(id),out=document.getElementById('mf-phaseb-ptp-selected-loan'),box=document.getElementById('mf-phaseb-ptp-loan-results');if(out)out.innerHTML=l?`<b>Selected:</b> ${esc(l.name||'-')} · ${esc(l.id||'-')} · ${esc(mfContactText(l.phone,l.phone2))}<br><span style="color:#94a3b8;">Outstanding ${esc(mfPhaseBOutstandingText(l))} · ${esc(state.products?.[l.product]?.name||l.product||'-')}</span>`:'No customer / loan selected.';if(box)box.innerHTML='';}
 function renderLoanSearch(){const box=document.getElementById('mf-phaseb-ptp-loan-results');if(!box)return;const q=String(document.getElementById('mf-phaseb-ptp-loan-search')?.value||'').trim();if(!q){box.innerHTML='<div class="mf-phaseb-search-note">Type to search. No customer list is loaded until you search.</div>';return;}const ts=tokens(q),rows=(state.loans||[]).filter(l=>!l.foreclosed&&!l.postMaturitySettlement&&getLoanPending(l)>0&&ts.every(t=>searchHay(l).includes(t))).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''))||String(a.id||'').localeCompare(String(b.id||'')));if(!rows.length){box.innerHTML='<div class="mf-phaseb-empty">No active outstanding loan matches this search.</div>';return;}const selected=document.getElementById('mf-phaseb-ptp-loan')?.value||'';box.innerHTML=rows.map(l=>`<div class="mf-phaseb-loan-search-item ${String(selected)===String(l.id)?'selected':''}" onclick="mfPhaseBSelectPTPLoan('${esc(l.id)}')"><b>${esc(l.name||'-')}</b> · ${esc(l.id||'-')}<small>${esc(mfContactText(l.phone,l.phone2))} · ${esc(state.products?.[l.product]?.name||l.product||'-')} · Outstanding ${esc(mfPhaseBOutstandingText(l))}</small></div>`).join('');}
-window.mfPhaseBSelectPTPLoan=id=>setSelectedLoan(id);window.renderPhaseBPTPLoanSearch=renderLoanSearch;
-window.openPhaseBAddPtp=function(){ensure();document.getElementById('mf-phaseb-ptp-title').textContent='Record Promise to Pay';const save=document.querySelector('#modal-phaseb-ptp .btn-green');if(save){delete save.dataset.editId;save.innerHTML='<i class="fa-solid fa-floppy-disk"></i> Save PTP';}mfPhaseBPopulateLoanSelect('mf-phaseb-ptp-loan');const sel=document.getElementById('mf-phaseb-ptp-loan');if(sel)sel.value='';const search=document.getElementById('mf-phaseb-ptp-loan-search');if(search)search.value='';document.getElementById('mf-phaseb-ptp-selected-loan').textContent='No customer / loan selected. Search and select the customer/loan above.';renderLoanSearch();document.getElementById('mf-phaseb-ptp-date').value=mfPhaseBToday();document.getElementById('mf-phaseb-ptp-follow-date').value=mfPhaseBToday();document.getElementById('mf-phaseb-ptp-amount').value='';document.getElementById('mf-phaseb-ptp-channel').value='Phone';document.getElementById('mf-phaseb-ptp-notes').value='';document.getElementById('modal-phaseb-ptp').classList.add('active');};
+window.renderPhaseBPTPLoanSearch=renderLoanSearch;
 window.mfPhaseBEditPTP=function(id){ensure();const r=state.ptps.find(x=>String(x.id)===String(id)),l=r&&mfPhaseBLoan(r.loanId);if(!r||!l)return;document.getElementById('mf-phaseb-ptp-title').textContent='Edit Promise to Pay';mfPhaseBPopulateLoanSelect('mf-phaseb-ptp-loan');setSelectedLoan(r.loanId);document.getElementById('mf-phaseb-ptp-loan-search').value=l.name||l.id||'';document.getElementById('mf-phaseb-ptp-date').value=r.promisedDate||'';document.getElementById('mf-phaseb-ptp-follow-date').value=r.nextFollowUpDate||'';document.getElementById('mf-phaseb-ptp-amount').value=mfPhaseBAmountText(r);document.getElementById('mf-phaseb-ptp-channel').value=r.channel||'Phone';document.getElementById('mf-phaseb-ptp-notes').value=r.notes||'';const save=document.querySelector('#modal-phaseb-ptp .btn-green');if(save){save.dataset.editId=r.id;save.innerHTML='<i class="fa-solid fa-floppy-disk"></i> Save Changes';}document.getElementById('modal-phaseb-ptp').classList.add('active');};
-function syncFollow(ptp){if(!ptp||!mfPhaseBValidDate(ptp.nextFollowUpDate))return;const l=mfPhaseBLoan(ptp.loanId);if(!l)return;let f=linked(ptp),now=new Date().toISOString();if(f){if(String(f.status||'OPEN')==='OPEN'){f.loanId=l.id;f.customerKey=mfPhaseBCustomerForLoan(l);f.dueDate=ptp.nextFollowUpDate;f.channel=ptp.channel||'Phone';f.updatedAt=now;}return f;}f={id:'FU-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),ptpId:String(ptp.id),loanId:l.id,customerKey:mfPhaseBCustomerForLoan(l),dueDate:ptp.nextFollowUpDate,channel:ptp.channel||'Phone',reason:'PTP Follow-up',notes:'',status:'OPEN',createdAt:now,updatedAt:now};state.recoveryFollowUps.push(f);return f;}
-function reconcilePayments(){return false;}
-window.savePhaseBPTP=function(){ensure();const save=document.querySelector('#modal-phaseb-ptp .btn-green'),editId=save?.dataset.editId||'',loanId=String(document.getElementById('mf-phaseb-ptp-loan')?.value||''),l=mfPhaseBLoan(loanId),date=String(document.getElementById('mf-phaseb-ptp-date')?.value||''),amountText=String(document.getElementById('mf-phaseb-ptp-amount')?.value||'').trim(),fd=String(document.getElementById('mf-phaseb-ptp-follow-date')?.value||'');if(!l||!mfPhaseBValidDate(date)||!amountText||!Number.isFinite(Number(amountText))||Number(amountText)<0||!mfPhaseBValidDate(fd)){alert('Please enter valid PTP, amount and Next Follow-up details.');return;}const now=new Date().toISOString();let p;if(editId){p=state.ptps.find(x=>String(x.id)===String(editId));if(!p)return;p.loanId=l.id;p.customerKey=mfPhaseBCustomerForLoan(l);p.promisedDate=date;p.amount=Number(amountText);p.amountText=amountText;p._rawAmount=amountText;p.channel=document.getElementById('mf-phaseb-ptp-channel').value||'Phone';p.nextFollowUpDate=fd;p.notes=String(document.getElementById('mf-phaseb-ptp-notes').value||'').trim();p.updatedAt=now;syncFollow(p);delete save.dataset.editId;}else{p={id:'PTP-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),loanId:l.id,customerKey:mfPhaseBCustomerForLoan(l),promisedDate:date,amount:Number(amountText),amountText,_rawAmount:amountText,channel:document.getElementById('mf-phaseb-ptp-channel').value||'Phone',nextFollowUpDate:fd,notes:String(document.getElementById('mf-phaseb-ptp-notes').value||'').trim(),status:'OPEN',createdAt:now,updatedAt:now};state.ptps.push(p);syncFollow(p);}persist();closeModal('modal-phaseb-ptp');renderPhaseB();};
-window.mfPhaseBSetPTPStatus=function(id,status){ensure();const p=state.ptps.find(x=>String(x.id)===String(id));if(!p)return;const st=String(status||'').toUpperCase();if(!['KEPT','BROKEN','CANCELLED','OPEN','SUPERSEDED'].includes(st))return;p.status=st;p.updatedAt=new Date().toISOString();const f=linked(p);if(f&&st!=='OPEN'){f.status='DONE';f.completedAt=f.completedAt||new Date().toISOString();f.updatedAt=new Date().toISOString();}persist();renderPhaseB();};
 window.mfPhaseBDeletePTP=function(id){ensure();if(!confirm('Delete this PTP operational history record? This does not change any financial calculation.'))return;state.ptps=state.ptps.filter(p=>String(p.id)!==String(id));state.recoveryFollowUps=state.recoveryFollowUps.filter(f=>String(f.ptpId)!==String(id));persist();renderPhaseB();};
 window.renderPhaseBPTPList=function(){ensure();const box=document.getElementById('mf-phaseb-ptp-list'),count=document.getElementById('mf-phaseb-ptp-result-count');if(!box)return;if(count)count.textContent=`${state.ptps.length} PTP history record${state.ptps.length===1?'':'s'} retained`;box.innerHTML='<div class="mf-phaseb-history-only"><b style="color:#fff;">History only — no actionable work here.</b><br>Every saved PTP is managed from the linked Follow-up Queue. Customer 360 retains the customer-wise PTP history.</div>';};
 window.resetPhaseBPTPFilters=function(){renderPhaseBPTPList();};
-function followRows(){const q=String(document.getElementById('mf-phaseb-follow-search')?.value||'').trim(),sort=String(document.getElementById('mf-phaseb-follow-sort')?.value||'DUE_ASC');let rows=(state.recoveryFollowUps||[]).filter(f=>String(f.ptpId||'')&&String(f.status||'OPEN')==='OPEN');if(q){const ts=tokens(q);rows=rows.filter(f=>{const p=state.ptps.find(x=>String(x.id)===String(f.ptpId)),l=mfPhaseBLoan(f.loanId);return p&&l&&ts.every(t=>searchHay(l).includes(t)||norm([p.promisedDate,p.nextFollowUpDate,p.amount,p.channel,p.notes].join(' ')).includes(t));});}rows.sort((a,b)=>sort==='CREATED_DESC'?String(b.createdAt||'').localeCompare(String(a.createdAt||'')):sort==='DUE_DESC'?String(b.dueDate||'').localeCompare(String(a.dueDate||'')):String(a.dueDate||'').localeCompare(String(b.dueDate||'')));return rows;}
+// Single queue filter shared by the on-screen list, the queue exports and the linked KPI.
+// Mirrors the live queue exactly: open PTP-linked follow-ups, current (non-KEPT/BROKEN) PTP, same search fields, due-date order.
+window.mfPhaseBFollowRows=function(useSearch=true){const q=useSearch?norm(document.getElementById('mf-phaseb-follow-search')?.value||''):'';if(useSearch&&!q)return [];const ts=q?q.split(' ').filter(Boolean):[],current=p=>p&&!['KEPT','BROKEN','CANCELLED','SUPERSEDED'].includes(String(p.status||'OPEN').toUpperCase());const rows=(state.recoveryFollowUps||[]).filter(f=>{if(String(f.status||'OPEN')!=='OPEN'||!f.ptpId)return false;const p=(state.ptps||[]).find(x=>String(x.id)===String(f.ptpId));if(!p||!current(p))return false;const l=mfPhaseBLoan(p.loanId),pr=state.products?.[l?.product]||{},h=norm([l?.name,l?.id,l?.phone,l?.phone2,l?.guarantorName,l?.guarantorPhone,l?.guarantorPhone2,l?.address,pr?.name,pr?.code,p.promisedDate,p.nextFollowUpDate,p.amount,p.amountText].filter(Boolean).join(' '))+' '+norm([f.dueDate,f.notes].join(' '));return ts.every(t=>h.includes(t));});rows.sort((a,b)=>String(a.dueDate||'').localeCompare(String(b.dueDate||''))||String(a.createdAt||'').localeCompare(String(b.createdAt||'')));return rows;};
 function outcomeOpen(id){const f=state.recoveryFollowUps.find(x=>String(x.id)===String(id));if(!f)return;const l=mfPhaseBLoan(f.loanId),p=state.ptps.find(x=>String(x.id)===String(f.ptpId));document.getElementById('mf-phaseb-follow-context').innerHTML=`<b>${esc(l?.name||'-')}</b> · ${esc(l?.id||'-')} · PTP ${esc(mfPhaseBDateLabel(p?.promisedDate))} · Amount ${esc(mfPhaseBAmountText(p))} · Due ${esc(mfPhaseBDateLabel(f.dueDate))}`;document.getElementById('mf-phaseb-follow-outcome').value='CONTACTED_PROMISE_CONFIRMED';document.getElementById('mf-phaseb-follow-channel').value=f.channel||p?.channel||'Phone';document.getElementById('mf-phaseb-follow-next-date').value='';document.getElementById('mf-phaseb-new-ptp-date').value='';document.getElementById('mf-phaseb-new-ptp-amount').value='';document.getElementById('mf-phaseb-new-ptp-follow-date').value='';document.getElementById('mf-phaseb-follow-notes').value='';const b=document.querySelector('#modal-phaseb-followup .btn-blue');if(b)b.dataset.followId=f.id;document.getElementById('mf-phaseb-new-ptp-fields').style.display='none';document.getElementById('modal-phaseb-followup').classList.add('active');}
 window.mfPhaseBOpenFollowOutcome=outcomeOpen;
-window.savePhaseBFollowUpOutcome=function(){ensure();const b=document.querySelector('#modal-phaseb-followup .btn-blue'),id=b?.dataset.followId||'',f=state.recoveryFollowUps.find(x=>String(x.id)===String(id));if(!f)return;const p=state.ptps.find(x=>String(x.id)===String(f.ptpId)),l=mfPhaseBLoan(f.loanId),outcome=document.getElementById('mf-phaseb-follow-outcome').value,next=String(document.getElementById('mf-phaseb-follow-next-date').value||''),notes=String(document.getElementById('mf-phaseb-follow-notes').value||'').trim(),channel=document.getElementById('mf-phaseb-follow-channel').value||'Phone';if(!p||!l)return;if(next&&!mfPhaseBValidDate(next)){alert('Please select a valid next recovery date.');return;}const now=new Date().toISOString();f.channel=channel;f.outcome=outcome;f.outcomeNotes=notes;f.lastActionAt=now;f.updatedAt=now;if(outcome==='CONTACTED_NEW_PTP'){const nd=document.getElementById('mf-phaseb-new-ptp-date').value,na=String(document.getElementById('mf-phaseb-new-ptp-amount').value||'').trim(),nf=document.getElementById('mf-phaseb-new-ptp-follow-date').value;if(!mfPhaseBValidDate(nd)||!na||!Number.isFinite(Number(na))||Number(na)<0||!mfPhaseBValidDate(nf)){alert('Enter the new Promise Date, exact amount and Next Follow-up Date.');return;}p.status='SUPERSEDED';p.updatedAt=now;f.status='DONE';f.completedAt=now;const np={id:'PTP-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),loanId:l.id,customerKey:mfPhaseBCustomerForLoan(l),promisedDate:nd,amount:Number(na),amountText:na,_rawAmount:na,channel,nextFollowUpDate:nf,notes,status:'OPEN',createdAt:now,updatedAt:now,previousPtpId:p.id};state.ptps.push(np);syncFollow(np);}else if(outcome==='CONTACTED_PROMISE_CONFIRMED'){p.status='KEPT';p.updatedAt=now;f.status='DONE';f.completedAt=now;}else if(outcome==='CUSTOMER_REFUSED'){p.status='BROKEN';p.updatedAt=now;f.status='DONE';f.completedAt=now;}else if(next){f.status='OPEN';f.dueDate=next;f.rescheduledAt=now;}else{f.status=outcome==='NO_CONTACT'||outcome==='UNABLE_TO_REACH'?'SKIPPED':'DONE';f.completedAt=now;}delete b.dataset.followId;persist();closeModal('modal-phaseb-followup');renderPhaseB();};
-window.renderPhaseBFollowUps=function(){ensure();if(reconcilePayments())persist();const box=document.getElementById('mf-phaseb-followup-list'),count=document.getElementById('mf-phaseb-follow-result-count');if(!box)return;const q=String(document.getElementById('mf-phaseb-follow-search')?.value||'').trim();if(!q){if(count)count.textContent='Search the queue to load actionable PTP-linked recovery tasks.';box.innerHTML='<div class="mf-phaseb-empty"><b style="color:#cbd5e1;">Follow-up Queue is ready.</b><br>Search a customer, mobile, guarantor, Loan ID or product. Nothing is loaded by default.</div>';return;}const rows=followRows();if(count)count.textContent=`${rows.length} open PTP-linked follow-up${rows.length===1?'':'s'} found`;if(!rows.length){box.innerHTML='<div class="mf-phaseb-empty">No open PTP-linked follow-ups match this search.</div>';return;}box.innerHTML=rows.map(f=>{const l=mfPhaseBLoan(f.loanId),p=state.ptps.find(x=>String(x.id)===String(f.ptpId)),st=String(f.dueDate)<mfPhaseBToday()?'OVERDUE':String(f.dueDate)===mfPhaseBToday()?'DUE TODAY':'UPCOMING',ps=phaseBStatus(p);return `<div class="mf-phaseb-row"><div style="display:flex;justify-content:space-between;gap:6px;align-items:flex-start"><div><div class="mf-phaseb-name">${esc(l?.name||'-')}</div><div class="mf-phaseb-meta">${esc(l?.id||'-')} · Original PTP ${esc(mfPhaseBDateLabel(p?.promisedDate))} · ${esc(f.channel||'Phone')}</div></div><span class="mf-phaseb-status ${st==='OVERDUE'?'broken':st==='DUE TODAY'?'due':'open'}">${st}</span></div><div class="mf-phaseb-follow-meta"><div><small>PTP Amount</small><b>${esc(mfPhaseBAmountText(p))}</b></div><div><small>PTP Status</small><b>${esc(ps)}</b></div><div><small>Follow-up Due</small><b>${esc(mfPhaseBDateLabel(f.dueDate))}</b></div><div><small>Last Outcome</small><b>${esc(f.outcome||'Not yet taken')}</b></div></div><div class="mf-phaseb-meta" style="margin-top:6px">${esc(f.outcomeNotes||f.notes||'Follow-up action is pending.')}</div><div class="mf-phaseb-actions" style="margin-top:6px"><button class="mf-phaseb-mini" onclick="mfPhaseBOpenFollowOutcome('${esc(f.id)}')">Record Outcome</button><button class="mf-phaseb-mini" onclick="mfPhaseBEditPTP('${esc(p.id)}')">Edit PTP</button>${ps!=='KEPT'?`<button class="mf-phaseb-mini" onclick="mfPhaseBSetPTPStatus('${esc(p.id)}','KEPT')">Mark Kept</button>`:''}${ps!=='BROKEN'?`<button class="mf-phaseb-mini" onclick="mfPhaseBSetPTPStatus('${esc(p.id)}','BROKEN')">Broken</button>`:''}${ps!=='CANCELLED'?`<button class="mf-phaseb-mini" onclick="mfPhaseBSetPTPStatus('${esc(p.id)}','CANCELLED')">Cancel</button>`:''}<button class="mf-phaseb-mini" onclick="mfPhaseBDeletePTP('${esc(p.id)}')">Delete</button></div></div>`;}).join('');};
-window.resetPhaseBFollowFilters=function(){const q=document.getElementById('mf-phaseb-follow-search');if(q)q.value='';const s=document.getElementById('mf-phaseb-follow-sort');if(s)s.value='DUE_ASC';renderPhaseBFollowUps();};
 window.renderPhaseBCustomerDirectory=function(){const box=document.getElementById('mf-phaseb-customer-directory'),detail=document.getElementById('mf-phaseb-customer-detail');if(!box)return;const q=String(document.getElementById('mf-phaseb-customer-search')?.value||'').trim();if(!q){box.innerHTML='<div class="mf-phaseb-empty">Search a customer, mobile, guarantor or Loan ID to open Customer 360. No customer list is loaded by default.</div>';if(detail){detail.dataset.selected='';detail.innerHTML='Select a customer after searching to open the 360 view.';}return;}const ts=tokens(q),rows=mfPhaseBCustomerKeys().filter(c=>{const hay=norm([c.name,c.phone,...c.loans.flatMap(l=>[l.id,l.phone,l.phone2,l.guarantorName,l.guarantorPhone,l.guarantorPhone2,l.husbandName,l.husbandPhone,l.secondaryName,l.address,l.product,state.products?.[l.product]?.name])].filter(Boolean).join(' '));return ts.every(t=>hay.includes(t));}).sort((a,b)=>String(a.name).localeCompare(String(b.name)));if(!rows.length){box.innerHTML='<div class="mf-phaseb-empty">No customer matches found.</div>';return;}box.innerHTML=rows.map(c=>`<div class="mf-phaseb-customer-item" onclick="openPhaseBCustomer360('${esc(c.key)}')"><div class="mf-phaseb-name">${esc(c.name)}</div><div class="mf-phaseb-meta">${esc(mfContactText(c.phone,c.loans[0]?.phone2))} · ${c.loans.length} loan account${c.loans.length===1?'':'s'}</div></div>`).join('');};
 window.openPhaseBCustomer360=function(key){const box=document.getElementById('mf-phaseb-customer-detail');if(!box)return;const loans=(state.loans||[]).filter(l=>mfPhaseBCustomerForLoan(l)===String(key));if(!loans.length){box.innerHTML='<div class="mf-phaseb-empty">Customer record not found.</div>';return;}const primary=loans[0],ptps=state.ptps.filter(p=>String(p.customerKey)===String(key)).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))),fus=state.recoveryFollowUps.filter(f=>String(f.customerKey)===String(key)).sort((a,b)=>String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||'')));const collected=loans.reduce((s,l)=>s+(l.payments||[]).reduce((a,p)=>a+(Number(p.amount)||0),0),0),outstanding=loans.reduce((s,l)=>s+getLoanPending(l),0),active=loans.filter(l=>mfLoanStatusLabel(l)==='ACTIVE').length,kept=ptps.filter(p=>phaseBStatus(p)==='KEPT').length,broken=ptps.filter(p=>phaseBStatus(p)==='BROKEN').length;box.dataset.selected=String(key);box.innerHTML=`<div style="display:flex;justify-content:space-between;gap:7px;align-items:flex-start;flex-wrap:wrap"><div><div style="font-size:.92rem;font-weight:900;color:#fff">${esc(primary.name||'-')}</div><div class="mf-phaseb-meta">Customer contacts: ${esc(mfContactText(primary.phone,primary.phone2))}</div><div class="mf-phaseb-meta">Address: ${esc(primary.address||'-')}</div></div><button class="mf-phaseb-mini" onclick="openCustomerHistoryModalForPhaseB('${esc(key)}')">Open Loan History</button></div><div class="mf-phaseb-summary-grid" style="margin-top:8px"><div class="mf-phaseb-summary-item"><small>Loan Accounts</small><b>${loans.length}</b></div><div class="mf-phaseb-summary-item"><small>Active Loans</small><b>${active}</b></div><div class="mf-phaseb-summary-item"><small>Current Outstanding (Principal + Interest due)</small><b>${mfMoney(outstanding)}</b></div><div class="mf-phaseb-summary-item"><small>Recorded Customer Payments</small><b>${mfMoney(collected)}</b></div><div class="mf-phaseb-summary-item"><small>PTP Kept / Broken</small><b>${kept} / ${broken}</b></div><div class="mf-phaseb-summary-item"><small>Open Follow-ups</small><b>${fus.filter(x=>String(x.status||'OPEN')==='OPEN').length}</b></div></div><div style="margin-top:8px;font-size:.67rem;font-weight:800;color:#fff">All PTP History — old promises are retained</div><div class="mf-phaseb-loans">${ptps.map(p=>`<div class="mf-phaseb-history-line"><div><b>${esc(mfPhaseBDateLabel(p.promisedDate))}</b> · ${esc(mfPhaseBAmountText(p))}<div class="mf-phaseb-meta">Next Follow-up: ${esc(mfPhaseBDateLabel(p.nextFollowUpDate))} · ${esc(p.channel||'Phone')} · ${esc(p.notes||'No note')}</div></div><span class="mf-phaseb-status ${String(phaseBStatus(p)).toLowerCase()}">${esc(phaseBStatus(p))}</span></div>`).join('')||'<div class="mf-phaseb-meta">No PTP recorded.</div>'}</div><div style="margin-top:8px;font-size:.67rem;font-weight:800;color:#fff">Follow-up History</div><div class="mf-phaseb-loans">${fus.map(f=>`<div class="mf-phaseb-history-line"><div><b>${esc(mfPhaseBDateLabel(f.dueDate))}</b> · ${esc(f.outcome||'Pending')}</div><div class="mf-phaseb-meta">${esc(f.outcomeNotes||f.notes||'No outcome note')} · ${esc(f.status||'OPEN')}</div></div>`).join('')||'<div class="mf-phaseb-meta">No follow-up history recorded.</div>'}</div><div style="margin-top:8px;font-size:.67rem;font-weight:800;color:#fff">Loan Accounts</div><div class="mf-phaseb-loans">${loans.map(l=>{const p=state.products?.[l.product]||{};return `<div class="mf-phaseb-loan"><b>${esc(l.id)}</b> · ${esc(p.name||l.product||'-')} · ${esc(mfLoanStatusLabel(l))}<br>Disbursed ${esc(mfPhaseBDateLabel(l.disbursalDate))} · Outstanding <b>${esc(mfPhaseBOutstandingText(l))}</b> · Collector ${esc(l.collectorName||'-')}<br>Guarantor: ${esc(l.guarantorName||'-')}${mfGuarantorContactText(l)?` · ${esc(mfGuarantorContactText(l))}`:''}</div>`}).join('')}</div>`;};
-window.openCustomerHistoryModalForPhaseB=function(keyOrLoan){let key=String(keyOrLoan||''),l=mfPhaseBLoan(key);if(l)key=mfPhaseBCustomerForLoan(l);const rows=(state.loans||[]).filter(x=>mfPhaseBCustomerForLoan(x)===key);if(!rows.length){alert('Customer loan history could not be found.');return;}const summary=document.getElementById('customer-history-summary'),body=document.getElementById('customer-history-body');if(!summary||!body)return;const primary=rows[0],active=rows.filter(x=>mfLoanStatusLabel(x)==='ACTIVE').length,totalOutstanding=rows.reduce((a,x)=>a+Math.max(0,Number(getLoanPending(x))||0),0),totalCollected=rows.reduce((a,x)=>a+(x.payments||[]).reduce((b,p)=>b+(Number(p.amount)||0),0),0);summary.innerHTML=`<div class="statement-box" style="padding:12px;border-radius:12px"><b style="font-size:.95rem;color:#fff">${esc(primary.name||'-')}</b><div style="font-size:.68rem;color:#94a3b8">${rows.length} loan account(s) · ${active} active · Outstanding ₹${totalOutstanding.toLocaleString('en-IN')} · Collected ₹${totalCollected.toLocaleString('en-IN')}</div></div>`;body.innerHTML=rows.map(l=>{const p=state.products?.[l.product]||{};return `<div class="mf-phaseb-loan"><b>${esc(l.id)}</b> · ${esc(p.name||l.product||'-')} · ${esc(mfLoanStatusLabel(l))}<br>Disbursed ${esc(mfPhaseBDateLabel(l.disbursalDate))} · Outstanding ${esc(mfPhaseBOutstandingText(l))}<br>Customer Mobile(s): ${esc(mfContactText(l.phone,l.phone2))}<br>Guarantor: ${esc(l.guarantorName||'-')}${mfGuarantorContactText(l)?` · ${esc(mfGuarantorContactText(l))}`:''}</div>`}).join('');document.getElementById('modal-customer-history')?.classList.add('active');};
-window.mfPhaseBRunAudit=function(showAlert=false){mfPhaseBEnsureState();const issues=[],ids=new Set((state.loans||[]).map(l=>String(l.id))),add=(s,m,d='')=>issues.push({severity:s,message:m,detail:d});state.ptps.forEach((p,i)=>{if(!p.id)add('critical',`PTP #${i+1} has no ID.`);if(!ids.has(String(p.loanId)))add('critical',`PTP ${p.id||'#'+(i+1)} references a missing loan.`);if(!mfPhaseBValidDate(p.promisedDate))add('critical',`PTP ${p.id||'#'+(i+1)} has an invalid promise date.`);if(!String(p._rawAmount??p.amountText??p.amount??'').trim()||!Number.isFinite(Number(p._rawAmount??p.amountText??p.amount)))add('critical',`PTP ${p.id||'#'+(i+1)} has an invalid amount.`);if(!['OPEN','KEPT','BROKEN','CANCELLED','SUPERSEDED'].includes(String(p.status||'OPEN').toUpperCase()))add('critical',`PTP ${p.id||'#'+(i+1)} has an invalid status.`);});state.recoveryFollowUps.forEach((f,i)=>{if(!f.id)add('critical',`Follow-up #${i+1} has no ID.`);if(!ids.has(String(f.loanId)))add('critical',`Follow-up ${f.id||'#'+(i+1)} references a missing loan.`);if(!mfPhaseBValidDate(f.dueDate))add('critical',`Follow-up ${f.id||'#'+(i+1)} has an invalid date.`);if(f.ptpId&&!state.ptps.some(p=>String(p.id)===String(f.ptpId)))add('warning',`Follow-up ${f.id||'#'+(i+1)} references a missing PTP.`);if(!['OPEN','DONE','SKIPPED'].includes(String(f.status||'OPEN').toUpperCase()))add('critical',`Follow-up ${f.id||'#'+(i+1)} has an invalid status.`);});const c=issues.filter(x=>x.severity==='critical').length,w=issues.filter(x=>x.severity==='warning').length,box=document.getElementById('mf-phaseb-audit-result');if(box)box.innerHTML=`<div class="mf-phaseb-audit"><b style="color:#fff">Phase B operational audit:</b> Critical ${c} · Warning ${w} · Total ${issues.length}. ${issues.length?'Review the records shown below.':'No Phase B structural exceptions detected.'}</div>`;if(showAlert)alert(`Phase B audit completed: ${c} critical, ${w} warning, ${issues.length} total.`);return {issues,counts:{critical:c,warning:w,info:0}};};
-function renderLinkedKPIs(){const open=state.ptps.filter(p=>['OPEN','DUE','OVERDUE'].includes(phaseBStatus(p))).length,due=state.ptps.filter(p=>phaseBStatus(p)==='DUE').length,broken=state.ptps.filter(p=>phaseBStatus(p)==='BROKEN').length,fu=followRows().filter(f=>String(f.dueDate||'')<=mfPhaseBToday()).length,customers=mfPhaseBCustomerKeys().length;[['mf-phaseb-kpi-open',open],['mf-phaseb-kpi-due',due],['mf-phaseb-kpi-broken',broken],['mf-phaseb-kpi-follow',fu],['mf-phaseb-kpi-customers',customers]].forEach(([id,v])=>{const e=document.getElementById(id);if(e)e.textContent=String(v);});}
-window.renderPhaseB=function(){ensure();if(reconcilePayments())persist();renderLinkedKPIs();renderPhaseBPTPList();renderPhaseBFollowUps();renderPhaseBCustomerDirectory();};
-window.renderPhaseBCustomerDirectory=window.renderPhaseBCustomerDirectory;
-window.mfPhaseBExportFollowUpsExcel=async function(){try{await mfEnsureXlsxLibrary();}catch(e){alert(e.message||String(e));return;}const rows=followRows();if(!rows.length){alert('Search the Follow-up Queue first. There are no matching open tasks to export.');return;}if(typeof XLSX==='undefined'){alert('Excel library is not available.');return;}const data=[['FOLLOW-UP QUEUE REPORT'],['Generated',new Date().toLocaleString('en-IN')],[],['Customer','Loan ID','Original PTP Date','PTP Amount','Follow-up Due','PTP Status','Last Outcome','Outcome Notes','Channel']];rows.forEach(f=>{const l=mfPhaseBLoan(f.loanId),p=state.ptps.find(x=>String(x.id)===String(f.ptpId));data.push([l?.name||'',l?.id||'',p?.promisedDate||'',mfPhaseBAmountText(p),f.dueDate||'',phaseBStatus(p),f.outcome||'Not yet taken',f.outcomeNotes||'',f.channel||'Phone']);});const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(data);XLSX.utils.book_append_sheet(wb,ws,'Follow_Up_Queue');XLSX.writeFile(wb,`Follow_Up_Queue_${mfIsoToday()}.xlsx`);};
-window.mfPhaseBExportFollowUpsPDF=function(customerOnly){
-const openRows=followRows();if(!openRows.length&&!customerOnly){alert('Search the Follow-up Queue first. There are no matching open tasks to print.');return;}
-let rows=openRows,title='FOLLOW-UP QUEUE — ACTIONABLE RECOVERY SHEET';
-if(customerOnly){
- const q=String(document.getElementById('mf-phaseb-follow-search')?.value||'').trim();if(!q){alert('Search one customer in the Follow-up Queue first.');return;}
- const ts=tokens(q),matches=mfPhaseBCustomerKeys().filter(c=>{const hay=norm([c.name,c.phone,...c.loans.flatMap(l=>[l.id,l.phone,l.phone2,l.guarantorName,l.guarantorPhone,l.guarantorPhone2,l.address,state.products?.[l.product]?.name])].filter(Boolean).join(' '));return ts.every(t=>hay.includes(t));});
- if(matches.length!==1){alert('For Customer PDF, search so exactly one customer is matched.');return;}
- const key=matches[0].key;rows=(state.recoveryFollowUps||[]).filter(f=>String(f.customerKey)===String(key)).sort((a,b)=>String(a.dueDate||'').localeCompare(String(b.dueDate||''))||String(a.createdAt||'').localeCompare(String(b.createdAt||'')));title='CUSTOMER-WISE RECOVERY FOLLOW-UP HISTORY';
- if(!rows.length){alert('No follow-up history is recorded for this customer.');return;}
-}
+function renderLinkedKPIs(){const open=state.ptps.filter(p=>['OPEN','DUE','OVERDUE'].includes(phaseBStatus(p))).length,due=state.ptps.filter(p=>phaseBStatus(p)==='DUE').length,broken=state.ptps.filter(p=>phaseBStatus(p)==='BROKEN').length,fu=mfPhaseBFollowRows(false).filter(f=>String(f.dueDate||'')<=mfPhaseBToday()).length,customers=mfPhaseBCustomerKeys().length;[['mf-phaseb-kpi-open',open],['mf-phaseb-kpi-due',due],['mf-phaseb-kpi-broken',broken],['mf-phaseb-kpi-follow',fu],['mf-phaseb-kpi-customers',customers]].forEach(([id,v])=>{const e=document.getElementById(id);if(e)e.textContent=String(v);});}
+window.renderPhaseB=function(){ensure();renderLinkedKPIs();renderPhaseBPTPList();renderPhaseBFollowUps();renderPhaseBCustomerDirectory();};
+window.mfPhaseBExportFollowUpsExcel=async function(){try{await mfEnsureXlsxLibrary();}catch(e){alert(e.message||String(e));return;}const rows=mfPhaseBFollowRows();if(!rows.length){alert('Search the Follow-up Queue first. There are no matching open tasks to export.');return;}if(typeof XLSX==='undefined'){alert('Excel library is not available.');return;}const data=[['FOLLOW-UP QUEUE REPORT'],['Generated',new Date().toLocaleString('en-IN')],[],['Customer','Loan ID','Original PTP Date','PTP Amount','Follow-up Due','PTP Status','Last Outcome','Outcome Notes','Channel']];rows.forEach(f=>{const l=mfPhaseBLoan(f.loanId),p=state.ptps.find(x=>String(x.id)===String(f.ptpId));data.push([l?.name||'',l?.id||'',p?.promisedDate||'',mfPhaseBAmountText(p),f.dueDate||'',phaseBStatus(p),f.outcome||'Not yet taken',f.outcomeNotes||'',f.channel||'Phone']);});const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(data);XLSX.utils.book_append_sheet(wb,ws,'Follow_Up_Queue');XLSX.writeFile(wb,`Follow_Up_Queue_${mfIsoToday()}.xlsx`);};
+window.mfPhaseBExportFollowUpsPDF=function(){
+const rows=mfPhaseBFollowRows();if(!rows.length){alert('Search the Follow-up Queue first. There are no matching open tasks to print.');return;}
+const title='FOLLOW-UP QUEUE — ACTIONABLE RECOVERY SHEET';
 let body=`<h1>${esc(title)}</h1><div>Generated ${esc(new Date().toLocaleString('en-IN'))} · ${rows.length} record(s)</div>`;
 const groups={};rows.forEach(f=>{const n=mfPhaseBLoan(f.loanId)?.name||'-';(groups[n]||(groups[n]=[])).push(f);});
 Object.keys(groups).sort().forEach(n=>{body+=`<h2>${esc(n)}</h2><table><tr><th>Loan</th><th>Original PTP</th><th>PTP Amount</th><th>Follow-up Date</th><th>PTP Status</th><th>Follow-up Status</th><th>Outcome</th><th>Notes</th></tr>`;groups[n].forEach(f=>{const l=mfPhaseBLoan(f.loanId),p=state.ptps.find(x=>String(x.id)===String(f.ptpId));body+=`<tr><td>${esc(l?.id||'')}</td><td>${esc(mfPhaseBDateLabel(p?.promisedDate))}</td><td>${esc(mfPhaseBAmountText(p))}</td><td>${esc(mfPhaseBDateLabel(f.dueDate))}</td><td>${esc(phaseBStatus(p))}</td><td>${esc(f.status||'OPEN')}</td><td>${esc(f.outcome||'Not yet taken')}</td><td>${esc(f.outcomeNotes||f.notes||'')}</td></tr>`;});body+='</table>';});
@@ -15251,18 +15136,6 @@ try{renderPhaseB();}catch(e){console.warn('Phase B linked workflow initial rende
   const loan=id=>mfPhaseBLoan(id);
   const ptpFor=f=>(state.ptps||[]).find(p=>String(p.id)===String(f.ptpId));
   const searchHay2=l=>N([l?.id,l?.name,l?.phone,l?.phone2,l?.guarantorName,l?.guarantorPhone,l?.guarantorPhone2,l?.address,l?.husbandName,l?.secondaryName,l?.collectorName,l?.product,state.products?.[l?.product]?.name,state.products?.[l?.product]?.code].filter(Boolean).join(' '));
-  function paymentSince(p,l){
-    const from=String(p?.createdAt||'').slice(0,10); if(!from||!l)return 0;
-    return (l.payments||[]).filter(x=>String(x?.date||'').slice(0,10)>=from).reduce((a,x)=>a+(Number(x?.amount)||0),0);
-  }
-  function refreshLinked(ptp){
-    if(!ptp||!mfPhaseBValidDate(ptp.nextFollowUpDate))return null;
-    const l=loan(ptp.loanId);if(!l)return null;
-    let f=(state.recoveryFollowUps||[]).find(x=>String(x.ptpId)===String(ptp.id));
-    const now=new Date().toISOString();
-    if(f){if(String(f.status||'OPEN')==='OPEN'){f.dueDate=ptp.nextFollowUpDate;f.loanId=l.id;f.customerKey=mfPhaseBCustomerForLoan(l);f.updatedAt=now;}return f;}
-    f={id:'FU-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),ptpId:String(ptp.id),loanId:l.id,customerKey:mfPhaseBCustomerForLoan(l),dueDate:ptp.nextFollowUpDate,channel:ptp.channel||'Phone',reason:'PTP Follow-up',notes:'',status:'OPEN',createdAt:now,updatedAt:now};state.recoveryFollowUps.push(f);return f;
-  }
   // Record PTP: once a customer is selected, the search results disappear.
   window.mfPhaseBSelectPTPLoan=function(id){
     const sel=document.getElementById('mf-phaseb-ptp-loan');if(sel)sel.value=id;
@@ -15271,57 +15144,16 @@ try{renderPhaseB();}catch(e){console.warn('Phase B linked workflow initial rende
     if(box)box.innerHTML='';
   };
   // PTP history is view-only here. Action buttons are deliberately absent.
-  window.renderPhaseBPTPList=function(){
-    mfPhaseBEnsureState();const box=document.getElementById('mf-phaseb-ptp-list'),count=document.getElementById('mf-phaseb-ptp-result-count');if(!box)return;
-    const rows=[...(state.ptps||[])].sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
-    if(count)count.textContent=`${rows.length} PTP history record${rows.length===1?'':'s'} retained`;
-    if(!rows.length){box.innerHTML='<div class="mf-phaseb-empty">No PTP history recorded yet.</div>';return;}
-    box.innerHTML=rows.map(p=>{const l=loan(p.loanId),st=String(p.status||'OPEN').toUpperCase();return `<div class="mf-phaseb-row"><div class="mf-phaseb-row-main"><div><div class="mf-phaseb-name">${E(l?.name||'Unknown customer')}</div><div class="mf-phaseb-meta">${E(l?.id||p.loanId||'-')} · ${E(mfContactText(l?.phone,l?.phone2)||'No phone')}</div></div><div class="mf-phaseb-value">Promise<br><b>${E(mfPhaseBDateLabel(p.promisedDate))}</b></div><div class="mf-phaseb-value">Amount<br><b>${E(mfPhaseBAmountText(p))}</b></div><div class="mf-phaseb-value">Status<br><b>${E(st)}</b></div></div><div class="mf-phaseb-meta" style="margin-top:5px;">PTP recorded via ${E(p.channel||'Phone')} · ${E(p.notes||'No note')} · Linked follow-up ${E((state.recoveryFollowUps||[]).some(f=>String(f.ptpId)===String(p.id))?'YES':'NO')}</div></div>`;}).join('');
-  };
-  // Follow-up queue: blank until a search is entered; only PTP-linked open tasks are actionable.
-  function followRows2(){
-    const q=String(document.getElementById('mf-phaseb-follow-search')?.value||'').trim();if(!q)return [];
-    const ts=N(q).split(' ').filter(Boolean),sort=String(document.getElementById('mf-phaseb-follow-sort')?.value||'DUE_ASC');
-    let rows=(state.recoveryFollowUps||[]).filter(f=>String(f.ptpId||'')&&String(f.status||'OPEN')==='OPEN');
-    rows=rows.filter(f=>{const l=loan(f.loanId),p=ptpFor(f);if(!l||!p)return false;const h=searchHay2(l)+' '+N([p.promisedDate,p.nextFollowUpDate,p.amount,p.notes].join(' '));return ts.every(t=>h.includes(t));});
-    rows.sort((a,b)=>sort==='CREATED_DESC'?String(b.createdAt||'').localeCompare(String(a.createdAt||'')):sort==='DUE_DESC'?String(b.dueDate||'').localeCompare(String(a.dueDate||'')):String(a.dueDate||'').localeCompare(String(b.dueDate||'')));
-    return rows;
-  }
-  window.renderPhaseBFollowUps=function(){
-    mfPhaseBEnsureState();const box=document.getElementById('mf-phaseb-followup-list'),count=document.getElementById('mf-phaseb-follow-result-count');if(!box)return;
-    const q=String(document.getElementById('mf-phaseb-follow-search')?.value||'').trim();
-    if(!q){if(count)count.textContent='Search to load actionable PTP-linked recovery work.';box.innerHTML='<div class="mf-phaseb-empty"><b style="color:#cbd5e1;">Follow-up Queue is ready.</b><br>Search customer, mobile, guarantor, Loan ID or product. No customer list is loaded by default.</div>';return;}
-    const rows=followRows2();if(count)count.textContent=`${rows.length} open PTP-linked follow-up${rows.length===1?'':'s'} found`;
-    if(!rows.length){box.innerHTML='<div class="mf-phaseb-empty">No open PTP-linked follow-up matches this search.</div>';return;}
-    box.innerHTML=rows.map(f=>{const l=loan(f.loanId),p=ptpFor(f),d=String(f.dueDate||''),st=d<today()?'OVERDUE':d===today()?'DUE TODAY':'UPCOMING',ps=String(p?.status||'OPEN').toUpperCase(),paid=paymentSince(p,l),target=Number(p?.amount)||0,partial=paid>0&&target>0&&paid+0.005<target;return `<div class="mf-phaseb-row"><div style="display:flex;justify-content:space-between;gap:7px;align-items:flex-start"><div><div class="mf-phaseb-name">${E(l?.name||'-')}</div><div class="mf-phaseb-meta">${E(l?.id||'-')} · Original PTP ${E(mfPhaseBDateLabel(p?.promisedDate))}</div></div><span class="mf-phaseb-status ${st==='OVERDUE'?'broken':st==='DUE TODAY'?'due':'open'}">${st}</span></div><div class="mf-phaseb-follow-meta"><div><small>PTP Amount</small><b>${E(mfPhaseBAmountText(p))}</b></div><div><small>PTP Status</small><b>${E(ps)}</b></div><div><small>Follow-up Due</small><b>${E(mfPhaseBDateLabel(f.dueDate))}</b></div><div><small>${partial?'Partial Payment':'Last Outcome'}</small><b>${partial?E('₹'+paid.toLocaleString('en-IN')+' received'):E(f.outcome||'Not yet taken')}</b></div></div>${partial?`<div class="mf-phaseb-meta" style="margin-top:6px;color:#fbbf24;font-weight:750;">Partial payment received: ₹${paid.toLocaleString('en-IN')} · Remaining against PTP: ₹${Math.max(0,target-paid).toLocaleString('en-IN')}. Use the existing payment flow for the financial transaction; a new PTP can be recorded for the remaining commitment if the customer gives another date.</div>`:''}<div class="mf-phaseb-meta" style="margin-top:6px">${E(f.outcomeNotes||f.notes||'Follow-up action is pending.')}</div><div class="mf-phaseb-actions" style="margin-top:7px"><button class="mf-phaseb-mini" onclick="mfPhaseBOpenFollowOutcome('${E(f.id)}')">Record Outcome</button><button class="mf-phaseb-mini" onclick="mfPhaseBEditPTP('${E(p.id)}')">Edit PTP</button>${ps!=='KEPT'?`<button class="mf-phaseb-mini" onclick="mfPhaseBSetPTPStatus('${E(p.id)}','KEPT')">Mark Kept</button>`:''}${ps!=='BROKEN'?`<button class="mf-phaseb-mini" onclick="mfPhaseBSetPTPStatus('${E(p.id)}','BROKEN')">Broken</button>`:''}${ps!=='CANCELLED'?`<button class="mf-phaseb-mini" onclick="mfPhaseBSetPTPStatus('${E(p.id)}','CANCELLED')">Cancel</button>`:''}<button class="mf-phaseb-mini" onclick="mfPhaseBDeletePTP('${E(p.id)}')">Delete</button></div></div>`;}).join('');
-  };
-  window.resetPhaseBFollowFilters=function(){const s=document.getElementById('mf-phaseb-follow-search');if(s)s.value='';const o=document.getElementById('mf-phaseb-follow-sort');if(o)o.value='DUE_ASC';renderPhaseBFollowUps();};
+  window.resetPhaseBFollowFilters=function(){const s=document.getElementById('mf-phaseb-follow-search');if(s)s.value='';renderPhaseBFollowUps();};
   // Outcome modal: exactly two outcomes. Contact channel and reschedule date are not repeated here.
   function openOutcome(id){const f=(state.recoveryFollowUps||[]).find(x=>String(x.id)===String(id));if(!f)return;const l=loan(f.loanId),p=ptpFor(f);document.getElementById('mf-phaseb-follow-context').innerHTML=`<b>${E(l?.name||'-')}</b> · ${E(l?.id||'-')} · PTP ${E(mfPhaseBDateLabel(p?.promisedDate))} · Amount ${E(mfPhaseBAmountText(p))} · Follow-up Due ${E(mfPhaseBDateLabel(f.dueDate))}`;const o=document.getElementById('mf-phaseb-follow-outcome');if(o)o.value='CONTACTED_PROMISE_CONFIRMED';document.getElementById('mf-phaseb-follow-notes').value='';document.getElementById('mf-phaseb-new-ptp-date').value='';document.getElementById('mf-phaseb-new-ptp-amount').value='';const b=document.querySelector('#modal-phaseb-followup .btn-blue');if(b)b.dataset.followId=f.id;const nf=document.getElementById('mf-phaseb-new-ptp-fields');if(nf)nf.style.display='none';document.getElementById('modal-phaseb-followup').classList.add('active');}
   window.mfPhaseBOpenFollowOutcome=openOutcome;
   window.outcomeOpen=openOutcome;
-  window.savePhaseBFollowUpOutcome=function(){
-    mfPhaseBEnsureState();const b=document.querySelector('#modal-phaseb-followup .btn-blue'),id=b?.dataset.followId||'',f=(state.recoveryFollowUps||[]).find(x=>String(x.id)===String(id));if(!f)return;const p=ptpFor(f),l=loan(f.loanId),outcome=document.getElementById('mf-phaseb-follow-outcome')?.value,notes=String(document.getElementById('mf-phaseb-follow-notes')?.value||'').trim();if(!p||!l)return;const now=new Date().toISOString();f.outcome=outcome;f.outcomeNotes=notes;f.lastActionAt=now;f.updatedAt=now;
-    if(outcome==='CONTACTED_NEW_PTP'){
-      const nd=String(document.getElementById('mf-phaseb-new-ptp-date')?.value||''),na=String(document.getElementById('mf-phaseb-new-ptp-amount')?.value||'').trim();
-      if(!mfPhaseBValidDate(nd)||!na||!Number.isFinite(Number(na))||Number(na)<0){alert('Enter the new Promise Date and exact new Promise Amount.');return;}
-      p.status='SUPERSEDED';p.updatedAt=now;f.status='DONE';f.completedAt=now;
-      const np={id:'PTP-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),loanId:l.id,customerKey:mfPhaseBCustomerForLoan(l),promisedDate:nd,amount:Number(na),amountText:na,_rawAmount:na,channel:p.channel||'Phone',nextFollowUpDate:nd,notes, status:'OPEN',createdAt:now,updatedAt:now,previousPtpId:p.id};state.ptps.push(np);refreshLinked(np);
-    }else{
-      p.status='KEPT';p.updatedAt=now;f.status='DONE';f.completedAt=now;
-    }
-    delete b.dataset.followId;persist();closeModal('modal-phaseb-followup');renderPhaseB();
-  };
   // Follow-up reports now contain the complete matching history, not only open tasks.
-  function allFollowHistory(){const q=String(document.getElementById('mf-phaseb-follow-search')?.value||'').trim();if(!q)return [];const ts=N(q).split(' ').filter(Boolean);return (state.recoveryFollowUps||[]).filter(f=>{const l=loan(f.loanId),p=ptpFor(f);if(!l||!p)return false;const h=searchHay2(l)+' '+N([p.promisedDate,p.nextFollowUpDate,p.amount,p.notes,f.dueDate,f.outcome,f.outcomeNotes].join(' '));return ts.every(t=>h.includes(t));}).sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
-  }
-  function reportRows(){return allFollowHistory();}
-  window.mfPhaseBExportFollowUpsExcel=async function(){try{await mfEnsureXlsxLibrary();}catch(e){alert(e.message||String(e));return;}const rows=reportRows();if(!rows.length){alert('Search the Follow-up Queue first. There is no matching follow-up history to export.');return;}if(typeof XLSX==='undefined'){alert('Excel library is not available.');return;}const data=[['FOLLOW-UP HISTORY REPORT'],['Generated',new Date().toLocaleString('en-IN')],['Search',String(document.getElementById('mf-phaseb-follow-search')?.value||'')],[],['Customer','Loan ID','Original PTP Date','PTP Amount','Follow-up Date','PTP Status','Follow-up Status','Outcome','Outcome Notes']];rows.forEach(f=>{const l=loan(f.loanId),p=ptpFor(f);data.push([l?.name||'',l?.id||'',p?.promisedDate||'',mfPhaseBAmountText(p),f.dueDate||'',String(p?.status||'OPEN'),f.status||'OPEN',f.outcome||'Not yet taken',f.outcomeNotes||f.notes||'']);});const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(data);XLSX.utils.book_append_sheet(wb,ws,'Follow_Up_History');XLSX.writeFile(wb,`Follow_Up_History_${mfIsoToday()}.xlsx`);};
-  window.mfPhaseBExportFollowUpsPDF=function(){const rows=reportRows();if(!rows.length){alert('Search the Follow-up Queue first. There is no matching follow-up history to print.');return;}const title='FOLLOW-UP QUEUE — COMPLETE RECOVERY HISTORY',q=String(document.getElementById('mf-phaseb-follow-search')?.value||'');let body=`<h1>${E(title)}</h1><div>Search: ${E(q)} · Generated ${E(new Date().toLocaleString('en-IN'))} · ${rows.length} history record(s)</div>`;const groups={};rows.forEach(f=>{const l=loan(f.loanId),key=`${l?.name||'-'}|${l?.id||'-'}`;(groups[key]||(groups[key]=[])).push(f);});Object.values(groups).forEach(gs=>{const l=loan(gs[0].loanId);body+=`<h2>${E(l?.name||'-')} · ${E(l?.id||'-')}</h2><table><tr><th>PTP Date</th><th>PTP Amount</th><th>Follow-up Date</th><th>PTP Status</th><th>Follow-up Status</th><th>Outcome / What happened</th><th>Notes</th></tr>`;gs.forEach(f=>{const p=ptpFor(f);body+=`<tr><td>${E(mfPhaseBDateLabel(p?.promisedDate))}</td><td>${E(mfPhaseBAmountText(p))}</td><td>${E(mfPhaseBDateLabel(f.dueDate))}</td><td>${E(p?.status||'OPEN')}</td><td>${E(f.status||'OPEN')}</td><td>${E(f.outcome||'Not yet taken')}</td><td>${E(f.outcomeNotes||f.notes||'')}</td></tr>`;});body+='</table>';});const w=window.open('','_blank');if(!w){alert('Please allow the print window.');return;}w.document.write(`<!doctype html><html><head><title>${E(title)}</title><style>body{font-family:Arial,sans-serif;padding:18px;font-size:11px;color:#111}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #777;padding:5px;vertical-align:top;word-break:break-word}th{background:#eee}h1{font-size:18px}h2{font-size:14px;margin-top:18px;page-break-after:avoid}tr{page-break-inside:avoid}</style></head><body>${body}</body></html>`);w.document.close();setTimeout(()=>{try{w.focus();w.print();}catch(e){}},250);};
   // Customer 360: no automatic directory; results only after search.
   window.renderPhaseBCustomerDirectory=function(){const box=document.getElementById('mf-phaseb-customer-directory');if(!box)return;const q=String(document.getElementById('mf-phaseb-customer-search')?.value||'').trim();const detail=document.getElementById('mf-phaseb-customer-detail');if(!q){box.innerHTML='<div class="mf-phaseb-empty"><b style="color:#cbd5e1;">Customer 360 is ready.</b><br>Search customer, mobile, guarantor or Loan ID. No customer list is loaded by default.</div>';if(detail){detail.innerHTML='';delete detail.dataset.selected;}return;}const ts=N(q).split(' ').filter(Boolean),rows=mfPhaseBCustomerKeys().filter(c=>{const h=N([c.name,c.phone,...c.loans.flatMap(l=>[l.id,l.phone,l.phone2,l.guarantorName,l.guarantorPhone,l.guarantorPhone2,l.address,state.products?.[l.product]?.name,state.products?.[l.product]?.code])].filter(Boolean).join(' '));return ts.every(t=>h.includes(t));}).sort((a,b)=>String(a.name).localeCompare(String(b.name)));if(!rows.length){box.innerHTML='<div class="mf-phaseb-empty">No customer matches found.</div>';return;}box.innerHTML=rows.map(c=>`<div class="mf-phaseb-customer-item" onclick="openPhaseBCustomer360('${E(c.key)}')"><div class="mf-phaseb-name">${E(c.name)}</div><div class="mf-phaseb-meta">${E(c.phone||'No phone')} · ${c.loans.length} loan account${c.loans.length===1?'':'s'}</div></div>`).join('');if(detail&&!detail.dataset.selected&&rows.length===1)openPhaseBCustomer360(rows[0].key);};
   // Make the reset button stay inside the controls on desktop and mobile.
-  const st=document.createElement('style');st.id='mf-phaseb-final-corrections-css';st.textContent='.mf-phaseb-follow-controls{grid-template-columns:minmax(0,1.65fr) minmax(150px,.8fr) 84px!important;align-items:stretch!important}.mf-phaseb-follow-controls .mf-phaseb-reset{width:84px!important;min-width:84px!important;box-sizing:border-box}.mf-phaseb-export-actions{justify-content:flex-start!important}.mf-phaseb-new-ptp-grid{grid-template-columns:1fr 1fr!important}@media(max-width:700px){.mf-phaseb-follow-controls{grid-template-columns:1fr 1fr!important}.mf-phaseb-follow-controls input{grid-column:1/-1}.mf-phaseb-follow-controls .mf-phaseb-reset{width:100%!important;min-width:0!important}}@media(max-width:560px){.mf-phaseb-follow-controls{grid-template-columns:1fr!important}.mf-phaseb-follow-controls input{grid-column:auto}}';document.head.appendChild(st);
+  const st=document.createElement('style');st.id='mf-phaseb-final-corrections-css';st.textContent='.mf-phaseb-follow-controls{grid-template-columns:minmax(0,1fr) 84px!important;align-items:stretch!important}.mf-phaseb-follow-controls .mf-phaseb-reset{width:84px!important;min-width:84px!important;box-sizing:border-box}.mf-phaseb-export-actions{justify-content:flex-start!important}.mf-phaseb-new-ptp-grid{grid-template-columns:1fr 1fr!important}@media(max-width:700px){.mf-phaseb-follow-controls{grid-template-columns:1fr 1fr!important}.mf-phaseb-follow-controls input{grid-column:1/-1}.mf-phaseb-follow-controls .mf-phaseb-reset{width:100%!important;min-width:0!important}}@media(max-width:560px){.mf-phaseb-follow-controls{grid-template-columns:1fr!important}.mf-phaseb-follow-controls input{grid-column:auto}}';document.head.appendChild(st);
   // Re-render using the corrected presentation without touching financial engines.
   try{renderPhaseB();}catch(e){console.warn('Phase B final corrections render skipped',e);}
 })();
@@ -15350,91 +15182,9 @@ try{renderPhaseB();}catch(e){console.warn('Phase B linked workflow initial rende
   function canonicalCollected(ln){return mfCustomerPaidToAccount(ln);}
   function customerCollected(loans){return (loans||[]).reduce((s,l)=>s+canonicalCollected(l),0);}
 
-  // ---------- PTP History: scalable modal, actions live here only ----------
-  let ptpHistoryState={page:1,pageSize:10,customerKey:'',query:'',status:'ALL'};
-  function ensureHistoryModal(){
-    if(q('mf-phaseb-ptp-history-modal'))return;
-    const d=document.createElement('div');d.id='mf-phaseb-ptp-history-modal';d.className='modal-overlay';
-    d.innerHTML=`<div class="modal-card mf-phaseb-history-modal-card">
-      <div class="modal-title"><span><i class="fa-solid fa-clock-rotate-left" style="color:#60a5fa"></i> PTP History</span><i class="fa-solid fa-xmark" onclick="closeModal('mf-phaseb-ptp-history-modal')" style="cursor:pointer;color:#94a3b8"></i></div>
-      <div class="mf-phaseb-history-toolbar">
-        <input id="mf-phaseb-history-search" type="search" placeholder="Search customer, mobile, guarantor, Loan ID, product, date, amount or note..." autocomplete="off">
-        <select id="mf-phaseb-history-status"><option value="ALL">All Status</option><option value="OPEN">Open</option><option value="DUE">Due</option><option value="KEPT">Kept</option><option value="BROKEN">Broken</option><option value="PARTIAL">Partial</option><option value="SUPERSEDED">Superseded</option><option value="CANCELLED">Cancelled</option></select>
-      </div>
-      <div id="mf-phaseb-history-count" class="mf-phaseb-meta" style="margin:7px 0"></div>
-      <div id="mf-phaseb-history-list" class="mf-phaseb-list" style="max-height:58vh"></div>
-      <div id="mf-phaseb-history-pagination" class="mf-phaseb-history-pagination"></div>
-    </div>`;
-    document.body.appendChild(d);
-    q('mf-phaseb-history-search').addEventListener('input',()=>{ptpHistoryState.query=q('mf-phaseb-history-search').value;ptpHistoryState.page=1;renderPtpHistoryModal();});
-    q('mf-phaseb-history-status').addEventListener('change',()=>{ptpHistoryState.status=q('mf-phaseb-history-status').value;ptpHistoryState.page=1;renderPtpHistoryModal();});
-  }
-  function ptpHay(p){
-    const l=loan(p.loanId), prod=state.products?.[l?.product]||{};
-    return norm([l?.name,l?.id,l?.phone,l?.phone2,l?.guarantorName,l?.guarantorPhone,l?.guarantorPhone2,l?.address,prod?.name,prod?.code,p?.promisedDate,p?.nextFollowUpDate,p?.amount,p?.amountText,p?.channel,p?.notes,p?.status].join(' '));
-  }
-  function openPtpHistoryModal(customerKey=''){
-    ensureHistoryModal();ptpHistoryState={page:1,pageSize:10,customerKey:String(customerKey||''),query:'',status:'ALL'};
-    q('mf-phaseb-history-search').value='';q('mf-phaseb-history-status').value='ALL';
-    renderPtpHistoryModal();q('mf-phaseb-ptp-history-modal').classList.add('active');
-  }
-  window.openPtpHistoryModal=openPtpHistoryModal;
-  function renderPtpHistoryModal(){
-    const list=q('mf-phaseb-history-list');if(!list)return;
-    let rows=(state.ptps||[]).filter(p=>!ptpHistoryState.customerKey||String(p.customerKey)===String(ptpHistoryState.customerKey));
-    const query=norm(ptpHistoryState.query);if(query)rows=rows.filter(p=>query.split(' ').every(t=>ptpHay(p).includes(t)));
-    if(ptpHistoryState.status!=='ALL')rows=rows.filter(p=>status(p)===ptpHistoryState.status);
-    rows.sort((a,b)=>String(b.promisedDate||'').localeCompare(String(a.promisedDate||''))||String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
-    const total=rows.length,pages=Math.max(1,Math.ceil(total/ptpHistoryState.pageSize));ptpHistoryState.page=Math.min(ptpHistoryState.page,pages);
-    const start=(ptpHistoryState.page-1)*ptpHistoryState.pageSize,view=rows.slice(start,start+ptpHistoryState.pageSize);
-    q('mf-phaseb-history-count').textContent=total?`${total} PTP history record${total===1?'':'s'} · Showing ${start+1}-${Math.min(start+view.length,total)}`:'No PTP history matches the current search.';
-    list.innerHTML=view.length?view.map(p=>{
-      const l=loan(p.loanId),st=status(p),f=linked(p),prod=state.products?.[l?.product]||{};
-      const partial=p.partialAmountReported?` · Partial reported ${money(p.partialAmountReported)} · Balance ${money(p.partialRemainingAmount)}`:'';
-      return `<div class="mf-phaseb-row">
-        <div class="mf-phaseb-row-main" style="grid-template-columns:minmax(170px,1.4fr) minmax(100px,.8fr) minmax(100px,.8fr) auto;">
-          <div><div class="mf-phaseb-name">${E(l?.name||'Unknown customer')}</div><div class="mf-phaseb-meta">${E(l?.id||p.loanId||'-')} · ${E(l?.phone||'No phone')} · ${E(prod?.name||l?.product||'-')}</div></div>
-          <div class="mf-phaseb-value">Promise<br><b>${E(dateLabel(p.promisedDate))}</b></div>
-          <div class="mf-phaseb-value">Amount<br><b>${E(amount(p))}</b></div>
-          <div><span class="mf-phaseb-status ${String(st).toLowerCase()}">${E(st)}</span></div>
-        </div>
-        <div class="mf-phaseb-meta" style="margin-top:5px;">Follow-up ${E(dateLabel(p.nextFollowUpDate))}${f?` · Linked task ${E(String(f.status||'OPEN'))}`:''}${partial}</div>
-        <div class="mf-phaseb-meta" style="margin-top:3px;">${E(p.notes||'No note')}</div>
-        <div class="mf-phaseb-actions" style="margin-top:6px;justify-content:flex-start;">
-          <button class="mf-phaseb-mini" onclick="mfPhaseBEditPTP('${E(p.id)}');closeModal('mf-phaseb-ptp-history-modal')">Edit</button>
-          <button class="mf-phaseb-mini" onclick="mfPhaseBDeletePTP('${E(p.id)}');renderPtpHistoryModal()">Delete</button>
-        </div>
-      </div>`;
-    }).join(''):'<div class="mf-phaseb-empty">No PTP history matches this search.</div>';
-    const pg=q('mf-phaseb-history-pagination');if(pg)pg.innerHTML=`<div class="mf-phaseb-meta">Page ${ptpHistoryState.page} / ${pages}</div><div style="display:flex;gap:5px"><button class="mf-phaseb-mini" ${ptpHistoryState.page<=1?'disabled':''} onclick="ptpHistoryState.page=Math.max(1,ptpHistoryState.page-1);renderPtpHistoryModal()">Previous</button><button class="mf-phaseb-mini" ${ptpHistoryState.page>=pages?'disabled':''} onclick="ptpHistoryState.page=Math.min(${pages},ptpHistoryState.page+1);renderPtpHistoryModal()">Next</button></div>`;
-  }
-  window.renderPtpHistoryModal=renderPtpHistoryModal;
-
   // ---------- PTP register: history preview only, no actionable commands ----------
-  window.renderPhaseBPTPList=function(){
-    if(typeof mfPhaseBEnsureState==='function')mfPhaseBEnsureState();
-    const box=q('mf-phaseb-ptp-list'),count=q('mf-phaseb-ptp-result-count');if(!box)return;
-    const rows=(state.ptps||[]).slice().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,5);
-    if(count)count.textContent=state.ptps.length?`${state.ptps.length} PTP history record${state.ptps.length===1?'':'s'} retained`:'No PTP history recorded';
-    box.innerHTML=`<div class="mf-phaseb-history-preview">${rows.map(p=>{const l=loan(p.loanId),st=status(p);return `<div class="mf-phaseb-row"><div class="mf-phaseb-row-main" style="grid-template-columns:minmax(160px,1.4fr) minmax(95px,.8fr) minmax(95px,.8fr) auto;"><div><div class="mf-phaseb-name">${E(l?.name||'Unknown customer')}</div><div class="mf-phaseb-meta">${E(l?.id||p.loanId||'-')} · ${E(l?.phone||'No phone')}</div></div><div class="mf-phaseb-value">Promise<br><b>${E(dateLabel(p.promisedDate))}</b></div><div class="mf-phaseb-value">Amount<br><b>${E(amount(p))}</b></div><span class="mf-phaseb-status ${String(st).toLowerCase()}">${E(st)}</span></div></div>`;}).join('')||'<div class="mf-phaseb-empty">No PTP history recorded.</div>'}<button class="btn-header btn-blue" style="margin-top:7px" onclick="openPtpHistoryModal()"><i class="fa-solid fa-clock-rotate-left"></i> View Full PTP History</button></div>`;
-  };
 
   // ---------- Follow-up Queue: only actionable command is Record Outcome ----------
-  window.renderPhaseBFollowUps=function(){
-    if(typeof mfPhaseBEnsureState==='function')mfPhaseBEnsureState();
-    const box=q('mf-phaseb-followup-list'),count=q('mf-phaseb-follow-result-count');if(!box)return;
-    const search=String(q('mf-phaseb-follow-search')?.value||'').trim();
-    if(!search){if(count)count.textContent='Search the queue to load actionable PTP-linked recovery tasks.';box.innerHTML='<div class="mf-phaseb-empty"><b style="color:#cbd5e1">Follow-up Queue is ready.</b><br>Search customer, mobile, guarantor, Loan ID or product. Nothing is loaded by default.</div>';return;}
-    const tokens=norm(search).split(' ').filter(Boolean),todayDate=today();
-    const rows=(state.recoveryFollowUps||[]).filter(f=>String(f.status||'OPEN')==='OPEN').filter(f=>{
-      const l=loan(f.loanId),p=ptp(f.ptpId),prod=state.products?.[l?.product]||{};
-      const h=norm([l?.name,l?.id,l?.phone,l?.phone2,l?.guarantorName,l?.guarantorPhone,l?.guarantorPhone2,l?.address,prod?.name,prod?.code,p?.promisedDate,p?.amount,p?.notes,f.dueDate,f.outcome,f.outcomeNotes].join(' '));
-      return tokens.every(t=>h.includes(t));
-    }).sort((a,b)=>String(a.dueDate||'').localeCompare(String(b.dueDate||''))||String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
-    if(count)count.textContent=rows.length?`${rows.length} open PTP-linked follow-up${rows.length===1?'':'s'} found`:'No matching open follow-up found';
-    if(!rows.length){box.innerHTML='<div class="mf-phaseb-empty">No open PTP-linked follow-up matches this search.</div>';return;}
-    box.innerHTML=rows.map(f=>{const l=loan(f.loanId),p=ptp(f.ptpId),late=String(f.dueDate||'')<todayDate,st=late?'OVERDUE':String(f.dueDate||'')===todayDate?'DUE TODAY':'UPCOMING';const reported=f.partialAmountReported?` · Partial reported ${money(f.partialAmountReported)} · Balance ${money(f.partialRemainingAmount)}`:'';return `<div class="mf-phaseb-row"><div style="display:flex;justify-content:space-between;gap:6px;align-items:flex-start"><div><div class="mf-phaseb-name">${E(l?.name||'Unknown customer')}</div><div class="mf-phaseb-meta">${E(l?.id||f.loanId||'-')} · Original PTP ${E(dateLabel(p?.promisedDate))}</div></div><span class="mf-phaseb-status ${late?'broken':st==='DUE TODAY'?'due':'open'}">${st}</span></div><div class="mf-phaseb-follow-meta"><div><small>PTP Amount</small><b>${E(amount(p))}</b></div><div><small>PTP Status</small><b>${E(status(p))}</b></div><div><small>Follow-up Due</small><b>${E(dateLabel(f.dueDate))}</b></div><div><small>Last Outcome</small><b>${E(f.outcome||'Not yet taken')}</b></div></div><div class="mf-phaseb-meta" style="margin-top:5px;">${E(f.outcomeNotes||f.notes||'Follow-up action is pending.')}${reported}</div><div class="mf-phaseb-actions" style="margin-top:6px;justify-content:flex-start"><button class="mf-phaseb-mini" onclick="outcomeOpen('${E(f.id)}')">Record Outcome</button></div></div>`;}).join('');
-  };
 
   // ---------- Outcome modal: full / partial / new PTP ----------
   function buildOutcomeFields(){
@@ -15470,50 +15220,11 @@ try{renderPhaseB();}catch(e){console.warn('Phase B linked workflow initial rende
     const b=q('modal-phaseb-followup')?.querySelector('.btn-blue');if(b)b.dataset.followId=f.id;
     updateOutcomeVisibility();q('modal-phaseb-followup').classList.add('active');
   };
-  window.mfPhaseBOpenFollowOutcome=window.outcomeOpen;
-  window.savePhaseBFollowUpOutcome=function(){
-    if(typeof mfPhaseBEnsureState==='function')mfPhaseBEnsureState();
-    const b=q('modal-phaseb-followup')?.querySelector('.btn-blue'),id=b?.dataset.followId||'',f=(state.recoveryFollowUps||[]).find(x=>String(x.id)===String(id)),p=f&&ptp(f.ptpId),l=f&&loan(f.loanId),outcome=q('mf-phaseb-follow-outcome')?.value,notes=String(q('mf-phaseb-follow-notes')?.value||'').trim();
-    if(!f||!p||!l)return;
-    const now=new Date().toISOString();f.outcome=outcome;f.outcomeNotes=notes;f.lastActionAt=now;f.updatedAt=now;
-    if(outcome==='CONTACTED_PROMISE_CONFIRMED'){
-      p.status='KEPT';p.updatedAt=now;f.status='DONE';f.completedAt=now;
-    }else if(outcome==='PARTIAL_PAYMENT'){
-      const paidText=String(q('mf-phaseb-partial-amount')?.value||'').trim(),paid=Number(paidText),remaining=Math.max(0,Number(p.amount||0)-paid),nd=String(q('mf-phaseb-partial-date')?.value||'');
-      if(!paidText||!Number.isFinite(paid)||paid<=0||paid>=Number(p.amount||0)){alert('Enter a partial amount greater than 0 and less than the original PTP amount.');return;}
-      if(!validDate(nd)){alert('Select the Remaining Promise Date.');return;}
-      f.partialAmountReported=paid;f.partialRemainingAmount=remaining;f.partialPaymentDate=today();f.outcome='PARTIAL_PAYMENT';f.status='DONE';f.completedAt=now;
-      p.status='PARTIAL';p.partialAmountReported=paid;p.partialRemainingAmount=remaining;p.updatedAt=now;
-      const np={id:'PTP-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),loanId:l.id,customerKey:typeof mfPhaseBCustomerForLoan==='function'?mfPhaseBCustomerForLoan(l):String(l.customerKey||''),promisedDate:nd,amount:remaining,amountText:String(remaining),_rawAmount:String(remaining),channel:p.channel||'Phone',nextFollowUpDate:nd,notes:`Remaining after reported partial payment ${paidText}. ${notes}`.trim(),status:'OPEN',createdAt:now,updatedAt:now,previousPtpId:p.id,origin:'PARTIAL_PAYMENT'};
-      state.ptps.push(np);if(typeof syncFollow==='function')syncFollow(np);
-    }else if(outcome==='CONTACTED_NEW_PTP'){
-      const nd=String(q('mf-phaseb-new-ptp-date')?.value||''),na=String(q('mf-phaseb-new-ptp-amount')?.value||'').trim();
-      if(!validDate(nd)||!na||!Number.isFinite(Number(na))||Number(na)<0){alert('Enter the new Promise Date and exact new Promise Amount.');return;}
-      p.status='SUPERSEDED';p.updatedAt=now;f.status='DONE';f.completedAt=now;
-      const np={id:'PTP-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),loanId:l.id,customerKey:typeof mfPhaseBCustomerForLoan==='function'?mfPhaseBCustomerForLoan(l):String(l.customerKey||''),promisedDate:nd,amount:Number(na),amountText:na,_rawAmount:na,channel:p.channel||'Phone',nextFollowUpDate:nd,notes, status:'OPEN',createdAt:now,updatedAt:now,previousPtpId:p.id,origin:'NEW_PTP'};state.ptps.push(np);if(typeof syncFollow==='function')syncFollow(np);
-    }
-    delete b.dataset.followId;persistSafe();closeModal('modal-phaseb-followup');rerender();
-  };
 
   // ---------- PTP save: Next Follow-up Date is still part of original PTP ----------
   // It is used only to generate the initial linked task. The follow-up queue owns all actions thereafter.
-  window.savePhaseBPTP=function(){
-    if(typeof mfPhaseBEnsureState==='function')mfPhaseBEnsureState();
-    const save=q('modal-phaseb-ptp')?.querySelector('.btn-green'),editId=save?.dataset.editId||'',loanId=String(q('mf-phaseb-ptp-loan')?.value||''),l=loan(loanId),date=String(q('mf-phaseb-ptp-date')?.value||''),amtText=String(q('mf-phaseb-ptp-amount')?.value||'').trim(),fd=String(q('mf-phaseb-ptp-follow-date')?.value||'');
-    if(!l||!validDate(date)||!amtText||!Number.isFinite(Number(amtText))||Number(amtText)<0||!validDate(fd)){alert('Please enter valid PTP, amount and Next Follow-up details.');return;}
-    const now=new Date().toISOString();let p;
-    if(editId){p=ptp(editId);if(!p)return;p.loanId=l.id;p.customerKey=typeof mfPhaseBCustomerForLoan==='function'?mfPhaseBCustomerForLoan(l):String(l.customerKey||'');p.promisedDate=date;p.amount=Number(amtText);p.amountText=amtText;p._rawAmount=amtText;p.channel=q('mf-phaseb-ptp-channel')?.value||'Phone';p.nextFollowUpDate=fd;p.notes=String(q('mf-phaseb-ptp-notes')?.value||'').trim();p.updatedAt=now;if(typeof syncFollow==='function')syncFollow(p);delete save.dataset.editId;
-    }else{p={id:'PTP-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),loanId:l.id,customerKey:typeof mfPhaseBCustomerForLoan==='function'?mfPhaseBCustomerForLoan(l):String(l.customerKey||''),promisedDate:date,amount:Number(amtText),amountText:amtText,_rawAmount:amtText,channel:q('mf-phaseb-ptp-channel')?.value||'Phone',nextFollowUpDate:fd,notes:String(q('mf-phaseb-ptp-notes')?.value||'').trim(),status:'OPEN',createdAt:now,updatedAt:now};state.ptps.push(p);if(typeof syncFollow==='function')syncFollow(p);}
-    persistSafe();closeModal('modal-phaseb-ptp');rerender();
-  };
 
   // ---------- Customer 360: canonical collections, scalable history ----------
-  window.openPhaseBCustomer360=function(key){
-    const box=q('mf-phaseb-customer-detail');if(!box)return;const loans=(state.loans||[]).filter(l=>String(typeof mfPhaseBCustomerForLoan==='function'?mfPhaseBCustomerForLoan(l):l.customerKey)===String(key));if(!loans.length){box.innerHTML='<div class="mf-phaseb-empty">Customer record not found.</div>';return;}
-    const primary=loans[0],ptps=(state.ptps||[]).filter(p=>String(p.customerKey)===String(key)),fus=(state.recoveryFollowUps||[]).filter(f=>String(f.customerKey)===String(key)),outstanding=loans.reduce((s,l)=>s+(Number(typeof getLoanPending==='function'?getLoanPending(l):0)||0),0),collected=customerCollected(loans),active=loans.filter(l=>typeof mfLoanStatusLabel==='function'?mfLoanStatusLabel(l)==='ACTIVE':!l.foreclosed&&!l.postMaturitySettlement).length,kept=ptps.filter(p=>status(p)==='KEPT').length,broken=ptps.filter(p=>status(p)==='BROKEN').length;
-    box.dataset.selected=String(key);
-    box.innerHTML=`<div style="display:flex;justify-content:space-between;gap:7px;align-items:flex-start;flex-wrap:wrap"><div><div style="font-size:.92rem;font-weight:900;color:#fff">${E(primary.name||'-')}</div><div class="mf-phaseb-meta">Customer contacts: ${E(typeof mfContactText==='function'?mfContactText(primary.phone,primary.phone2):(primary.phone||'-'))}</div><div class="mf-phaseb-meta">Address: ${E(primary.address||'-')}</div></div><button class="mf-phaseb-mini" onclick="openCustomerHistoryModalForPhaseB('${E(primary.id)}')">Open Loan History</button></div><div class="mf-phaseb-summary-grid" style="margin-top:8px"><div class="mf-phaseb-summary-item"><small>Loan Accounts</small><b>${loans.length}</b></div><div class="mf-phaseb-summary-item"><small>Active Loans</small><b>${active}</b></div><div class="mf-phaseb-summary-item"><small>Current Outstanding (Principal + Interest due)</small><b>${money(outstanding)}</b></div><div class="mf-phaseb-summary-item"><small>Recorded Customer Payments</small><b>${money(collected)}</b></div><div class="mf-phaseb-summary-item"><small>PTP Kept / Broken</small><b>${kept} / ${broken}</b></div><div class="mf-phaseb-summary-item"><small>Open Follow-ups</small><b>${fus.filter(x=>String(x.status||'OPEN')==='OPEN').length}</b></div></div><div style="margin-top:9px;display:flex;justify-content:space-between;align-items:center;gap:6px"><div style="font-size:.67rem;font-weight:800;color:#fff">PTP History</div><button class="mf-phaseb-mini" onclick="openPtpHistoryModal('${E(key)}')">View Customer PTP History</button></div><div class="mf-phaseb-loans">${ptps.slice().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,6).map(p=>`<div class="mf-phaseb-history-line"><div><b>${E(dateLabel(p.promisedDate))}</b> · ${E(amount(p))} · ${E(status(p))}</div><div class="mf-phaseb-meta">${E(p.notes||'No note')}</div></div>`).join('')||'<div class="mf-phaseb-meta">No PTP recorded.</div>'}</div><div style="margin-top:8px;font-size:.67rem;font-weight:800;color:#fff">Follow-up History</div><div class="mf-phaseb-loans">${fus.slice().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,6).map(f=>`<div class="mf-phaseb-history-line"><div><b>${E(dateLabel(f.dueDate))}</b> · ${E(f.outcome||'Pending')} · ${E(f.status||'OPEN')}</div><div class="mf-phaseb-meta">${E(f.outcomeNotes||f.notes||'No outcome note')}${f.partialAmountReported?` · Partial ${E(money(f.partialAmountReported))} · Balance ${E(money(f.partialRemainingAmount))}`:''}</div></div>`).join('')||'<div class="mf-phaseb-meta">No follow-up history recorded.</div>'}</div><div style="margin-top:8px;font-size:.67rem;font-weight:800;color:#fff">Loan Accounts</div><div class="mf-phaseb-loans">${loans.map(l=>{const p=state.products?.[l.product]||{};return `<div class="mf-phaseb-loan"><b>${E(l.id)}</b> · ${E(p.name||l.product||'-')} · ${E(typeof mfLoanStatusLabel==='function'?mfLoanStatusLabel(l):'-')}<br>Disbursed ${E(dateLabel(l.disbursalDate))} · Outstanding <b>${E(typeof mfPhaseBOutstandingText==='function'?mfPhaseBOutstandingText(l):money(getLoanPending(l)))}</b> · Collector ${E(l.collectorName||'-')}<br>Guarantor: ${E(l.guarantorName||'-')}${typeof mfGuarantorContactText==='function'&&mfGuarantorContactText(l)?` · ${E(mfGuarantorContactText(l))}`:''}</div>`}).join('')}</div>`;
-  };
 
   // ---------- Customer history modal uses same canonical total ----------
   window.openCustomerHistoryModalForPhaseB=function(keyOrLoan){
@@ -15534,18 +15245,12 @@ try{renderPhaseB();}catch(e){console.warn('Phase B linked workflow initial rende
 
   // ---------- Presentation corrections ----------
   const style=document.createElement('style');style.id='mf-phaseb-v2-final-css';style.textContent=`
-    .mf-phaseb-history-modal-card{max-width:1000px!important;width:96%!important}
-    .mf-phaseb-history-toolbar{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(150px,.5fr);gap:7px;margin-bottom:7px}
-    .mf-phaseb-history-toolbar input,.mf-phaseb-history-toolbar select{padding:8px 9px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid var(--border-subtle);color:#fff;font-size:.72rem;min-width:0}
-    .mf-phaseb-history-pagination{display:flex;justify-content:space-between;align-items:center;gap:7px;margin-top:8px;padding-top:7px;border-top:1px solid var(--border-subtle)}
-    .mf-phaseb-history-pagination button:disabled{opacity:.4;cursor:not-allowed}
-    .mf-phaseb-history-preview{display:flex;flex-direction:column;gap:6px}
     .mf-phaseb-follow-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
     .mf-phaseb-follow-meta div{padding:6px;border:1px solid var(--border-subtle);border-radius:7px;background:rgba(255,255,255,.018)}
     .mf-phaseb-follow-meta small{display:block;color:#64748b;font-size:.54rem}.mf-phaseb-follow-meta b{display:block;color:#fff;font-size:.67rem;margin-top:2px}
     .mf-phaseb-new-ptp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
     .mf-phaseb-new-ptp-fields{padding:8px;border:1px solid rgba(96,165,250,.16);border-radius:9px;background:rgba(96,165,250,.035)}
-    @media(max-width:700px){.mf-phaseb-history-toolbar{grid-template-columns:1fr}.mf-phaseb-follow-meta{grid-template-columns:1fr 1fr}.mf-phaseb-new-ptp-grid{grid-template-columns:1fr}}
+    @media(max-width:700px){.mf-phaseb-follow-meta{grid-template-columns:1fr 1fr}.mf-phaseb-new-ptp-grid{grid-template-columns:1fr}}
     @media(max-width:480px){.mf-phaseb-follow-meta{grid-template-columns:1fr}}
   `;document.head.appendChild(style);
 
@@ -15585,44 +15290,13 @@ try{renderPhaseB();}catch(e){console.warn('Phase B linked workflow initial rende
   // IMPORTANT: Customer 360 uses the same consolidated customer-loan resolver as the
   // existing Customer History / Statement workflow. This avoids losing linked loans when
   // legacy records have an imperfect/missing customerKey.
-  function customerLoansForKey(key){
-    const all=Array.isArray(state.loans)?state.loans:[];
-    const direct=all.filter(l=>String(typeof mfPhaseBCustomerForLoan==='function'?mfPhaseBCustomerForLoan(l):l.customerKey||'')===String(key));
-    const representative=direct[0] || all.find(l=>String(l.customerKey||'')===String(key));
-    if(representative && typeof mfCustomerLoans==='function'){
-      try{
-        const rows=mfCustomerLoans(representative.customerKey,representative);
-        if(Array.isArray(rows)&&rows.length) return rows;
-      }catch(e){}
-    }
-    return direct;
-  }
 
   // Exact same gross-collection formula used by the existing consolidated Customer History.
-  function canonicalCustomerCollected(rows){
-    return (rows||[]).reduce((sum,l)=>{
-      const payments=(Array.isArray(l.payments)?l.payments:[]).reduce((a,p)=>a+(Number(p?.amount)||0),0);
-      const fc=l.foreclosed&&l.foreclosureData?l.foreclosureData:null;
-      const pm=l.postMaturitySettlement||null;
-      const terminal=fc
-        ? (Number(fc.settlementAmount)||0)+(Number(fc.partialAmountAlreadyCollected)||0)
-        : (pm ? (Number(pm.actualReceived)||0)+(Number(pm.partialAmountAlreadyCollected)||0) : 0);
-      return sum+payments+terminal;
-    },0);
-  }
 
   // ---------- Active PTP register: only current actionable commitments ----------
   function ensurePtpRegisterControls(){
     const card=[...document.querySelectorAll('.mf-phaseb-card')].find(x=>/Promise to Pay Register/i.test(x.textContent||''));
     if(!card)return;
-    const head=card.querySelector('.mf-phaseb-head');
-    if(head && !head.querySelector('#mf-phaseb-ptp-history-btn')){
-      const wrap=head.querySelector('div');
-      if(wrap){
-        const b=document.createElement('button');b.id='mf-phaseb-ptp-history-btn';b.className='btn-header btn-blue';b.innerHTML='<i class="fa-solid fa-clock-rotate-left"></i> PTP History';
-        b.onclick=()=>window.openPtpHistoryModal?.();wrap.appendChild(b);
-      }
-    }
     const count=$('mf-phaseb-ptp-result-count');
     if(count && !$('mf-phaseb-active-ptp-search')){
       const controls=document.createElement('div');controls.className='mf-phaseb-ptp-active-controls';
@@ -15656,31 +15330,8 @@ try{renderPhaseB();}catch(e){console.warn('Phase B linked workflow initial rende
       return `<div class="mf-phaseb-row"><div class="mf-phaseb-row-main" style="grid-template-columns:minmax(170px,1.5fr) minmax(95px,.8fr) minmax(95px,.8fr) auto;"><div><div class="mf-phaseb-name">${E(l?.name||'Unknown customer')}</div><div class="mf-phaseb-meta">${E(l?.id||p.loanId||'-')} · ${E(l?.phone||'No phone')}</div></div><div class="mf-phaseb-value">Promise<br><b>${E(dateLabel(p.promisedDate))}</b></div><div class="mf-phaseb-value">Amount<br><b>${E(p._rawAmount??p.amountText??p.amount??0)}</b></div><span class="mf-phaseb-status ${String(st).toLowerCase()}">${E(st)}</span></div><div class="mf-phaseb-meta" style="margin-top:5px;">Linked Follow-up: ${E(f?dateLabel(f.dueDate):'Completed / no open task')}</div></div>`;
     }).join('');
   }
-  window.renderPhaseBPTPList=renderActivePtpRegister;
 
   // ---------- Follow-up Queue: only Record Outcome is actionable ----------
-  function followSearchHay(f){
-    const l=loan(f.loanId),p=ptp(f.ptpId),prod=state.products?.[l?.product]||{};
-    return N([l?.name,l?.id,l?.phone,l?.phone2,l?.guarantorName,l?.guarantorPhone,l?.guarantorPhone2,l?.address,prod?.name,prod?.code,p?.promisedDate,p?.amount,p?.notes,f?.dueDate,f?.outcome,f?.outcomeNotes,f?.partialAmountReported,f?.partialRemainingAmount].filter(Boolean).join(' '));
-  }
-  window.renderPhaseBFollowUps=function(){
-    if(typeof mfPhaseBEnsureState==='function')mfPhaseBEnsureState();
-    const box=$('mf-phaseb-followup-list'),count=$('mf-phaseb-follow-result-count');if(!box)return;
-    const q=N($('mf-phaseb-follow-search')?.value||'');
-    if(!q){if(count)count.textContent='Search the queue to load actionable PTP-linked recovery tasks.';box.innerHTML='<div class="mf-phaseb-empty"><b style="color:#cbd5e1">Follow-up Queue is ready.</b><br>Search a customer, mobile, guarantor or Loan ID. Nothing is loaded by default.</div>';return;}
-    let rows=(state.recoveryFollowUps||[]).filter(f=>String(f.ptpId||'')&&String(f.status||'OPEN')==='OPEN');
-    const ts=q.split(' ').filter(Boolean);rows=rows.filter(f=>ts.every(t=>followSearchHay(f).includes(t)));
-    const sort=$('mf-phaseb-follow-sort')?.value||'DUE_ASC';rows.sort((a,b)=>sort==='CREATED_DESC'?String(b.createdAt||'').localeCompare(String(a.createdAt||'')):sort==='DUE_DESC'?String(b.dueDate||'').localeCompare(String(a.dueDate||'')):String(a.dueDate||'').localeCompare(String(b.dueDate||'')));
-    if(count)count.textContent=`${rows.length} open PTP-linked follow-up${rows.length===1?'':'s'} found`;
-    if(!rows.length){box.innerHTML='<div class="mf-phaseb-empty">No open PTP-linked follow-up matches this search.</div>';return;}
-    const today=typeof mfPhaseBToday==='function'?mfPhaseBToday():mfIsoToday();
-    box.innerHTML=rows.map(f=>{
-      const l=loan(f.loanId),p=ptp(f.ptpId),d=String(f.dueDate||''),st=d<today?'OVERDUE':d===today?'DUE TODAY':'UPCOMING';
-      const target=Number(p?.amount)||0,reported=Number(f.partialAmountReported)||0,remaining=Number(f.partialRemainingAmount||Math.max(0,target-reported));
-      const partialText=reported>0?`<div class="mf-phaseb-partial-banner"><b>Partial payment reported ₹${reported.toLocaleString('en-IN')}</b> · Remaining commitment <b>₹${remaining.toLocaleString('en-IN')}</b>${f.partialRemainingDate?` · New promise ${E(dateLabel(f.partialRemainingDate))}`:''}</div>`:'';
-      return `<div class="mf-phaseb-row"><div style="display:flex;justify-content:space-between;gap:6px;align-items:flex-start"><div><div class="mf-phaseb-name">${E(l?.name||'-')}</div><div class="mf-phaseb-meta">${E(l?.id||f.loanId||'-')} · Original PTP ${E(dateLabel(p?.promisedDate))}</div></div><span class="mf-phaseb-status ${st==='OVERDUE'?'broken':st==='DUE TODAY'?'due':'open'}">${st}</span></div><div class="mf-phaseb-follow-meta"><div><small>Current PTP</small><b>${E(p?._rawAmount??p?.amountText??p?.amount??0)}</b></div><div><small>PTP Status</small><b>${E(status(p))}</b></div><div><small>Follow-up Due</small><b>${E(dateLabel(f.dueDate))}</b></div><div><small>Last Outcome</small><b>${E(f.outcome||'Not yet taken')}</b></div></div>${partialText}<div class="mf-phaseb-meta" style="margin-top:6px">${E(f.outcomeNotes||f.notes||'Follow-up action is pending.')}</div><div class="mf-phaseb-actions" style="margin-top:7px"><button class="mf-phaseb-mini" onclick="mfPhaseBOpenFollowOutcome('${E(f.id)}')">Record Outcome</button></div></div>`;
-    }).join('');
-  };
 
   // ---------- Outcome: full, partial, or new PTP. No duplicate contact/reschedule fields. ----------
   window.mfPhaseBOpenFollowOutcome=function(id){
@@ -15700,56 +15351,12 @@ try{renderPhaseB();}catch(e){console.warn('Phase B linked workflow initial rende
     const nf=$('mf-phaseb-new-ptp-fields'),pf=$('mf-phaseb-partial-fields');if(nf)nf.style.display='none';if(pf)pf.style.display='none';
     form.classList.add('active');
   };
-  window.outcomeOpen=window.mfPhaseBOpenFollowOutcome;
 
-  window.savePhaseBFollowUpOutcome=function(){
-    if(typeof mfPhaseBEnsureState==='function')mfPhaseBEnsureState();
-    const modal=$('modal-phaseb-followup'),b=modal?.querySelector('.btn-blue'),id=b?.dataset.followId||'',f=(state.recoveryFollowUps||[]).find(x=>String(x.id)===String(id)),p=f&&ptp(f.ptpId),l=f&&loan(f.loanId),outcome=$('mf-phaseb-follow-outcome')?.value,notes=String($('mf-phaseb-follow-notes')?.value||'').trim();
-    if(!f||!p||!l)return;
-    const now=new Date().toISOString();f.outcome=outcome;f.outcomeNotes=notes;f.lastActionAt=now;f.updatedAt=now;
-    if(outcome==='CONTACTED_PROMISE_CONFIRMED'){
-      p.status='KEPT';p.updatedAt=now;f.status='DONE';f.completedAt=now;
-    }else if(outcome==='PARTIAL_PAYMENT'){
-      const paidText=String($('mf-phaseb-partial-amount')?.value||'').trim(),paid=Number(paidText),base=Number(p.amount||0),remaining=base-paid,nd=String($('mf-phaseb-partial-date')?.value||'');
-      if(!paidText||!Number.isFinite(paid)||paid<=0||paid>=base){alert(`Enter a partial amount greater than 0 and less than the current PTP amount ₹${base.toLocaleString('en-IN')}.`);return;}
-      if(typeof mfPhaseBValidDate==='function'?!mfPhaseBValidDate(nd):!/^\d{4}-\d{2}-\d{2}$/.test(nd)){alert('Select the date for the remaining balance.');return;}
-      f.partialAmountReported=paid;f.partialRemainingAmount=remaining;f.partialRemainingDate=nd;f.partialPaymentDate=typeof mfPhaseBToday==='function'?mfPhaseBToday():mfIsoToday();f.outcome='PARTIAL_PAYMENT';f.status='DONE';f.completedAt=now;
-      p.status='PARTIAL';p.partialAmountReported=paid;p.partialRemainingAmount=remaining;p.partialRemainingDate=nd;p.updatedAt=now;
-      // New PTP is the CURRENT remaining commitment, while the old PTP becomes history-only.
-      const np={id:'PTP-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),loanId:l.id,customerKey:typeof mfPhaseBCustomerForLoan==='function'?mfPhaseBCustomerForLoan(l):String(l.customerKey||''),promisedDate:nd,amount:remaining,amountText:String(remaining),_rawAmount:String(remaining),channel:p.channel||'Phone',nextFollowUpDate:nd,notes:`Remaining ₹${remaining} after reported partial payment ₹${paid}. ${notes}`.trim(),status:'OPEN',createdAt:now,updatedAt:now,previousPtpId:p.id,origin:'PARTIAL_PAYMENT'};
-      state.ptps.push(np);if(typeof syncFollow==='function')syncFollow(np);
-    }else if(outcome==='CONTACTED_NEW_PTP'){
-      const nd=String($('mf-phaseb-new-ptp-date')?.value||''),na=String($('mf-phaseb-new-ptp-amount')?.value||'').trim();
-      if(typeof mfPhaseBValidDate==='function'?!mfPhaseBValidDate(nd):!/^\d{4}-\d{2}-\d{2}$/.test(nd)||!na||!Number.isFinite(Number(na))||Number(na)<0){alert('Enter the new Promise Date and exact new Promise Amount.');return;}
-      if(!nd||!na||!Number.isFinite(Number(na))||Number(na)<0){alert('Enter the new Promise Date and exact new Promise Amount.');return;}
-      p.status='SUPERSEDED';p.updatedAt=now;f.status='DONE';f.completedAt=now;
-      const np={id:'PTP-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),loanId:l.id,customerKey:typeof mfPhaseBCustomerForLoan==='function'?mfPhaseBCustomerForLoan(l):String(l.customerKey||''),promisedDate:nd,amount:Number(na),amountText:na,_rawAmount:na,channel:p.channel||'Phone',nextFollowUpDate:nd,notes,status:'OPEN',createdAt:now,updatedAt:now,previousPtpId:p.id,origin:'NEW_PTP'};state.ptps.push(np);if(typeof syncFollow==='function')syncFollow(np);
-    }
-    delete b.dataset.followId;persistSafe();if(typeof closeModal==='function')closeModal('modal-phaseb-followup');rerender();
-  };
 
   // ---------- Active-register cleanup: completed/broken/cancelled commitments are never shown ----------
   // Do not delete underlying operational history; only remove it from the active register/queue.
-  window.mfPhaseBPruneActiveViews=function(){
-    try{if(typeof renderActivePtpRegister==='function')renderActivePtpRegister();}catch(e){}
-    try{window.renderPhaseBFollowUps?.();}catch(e){}
-  };
 
   // ---------- Customer 360: exact consolidated customer history source ----------
-  window.openPhaseBCustomer360=function(key){
-    const box=$('mf-phaseb-customer-detail');if(!box)return;
-    const loans=customerLoansForKey(key);if(!loans.length){box.innerHTML='<div class="mf-phaseb-empty">Customer record not found.</div>';return;}
-    const primary=loans[0],resolvedKey=typeof mfPhaseBCustomerForLoan==='function'?mfPhaseBCustomerForLoan(primary):String(key),
-      ptps=(state.ptps||[]).filter(p=>String(p.customerKey)===String(resolvedKey)),
-      fus=(state.recoveryFollowUps||[]).filter(f=>String(f.customerKey)===String(resolvedKey)),
-      outstanding=loans.reduce((s,l)=>s+(Number(typeof getLoanPending==='function'?getLoanPending(l):0)||0),0),
-      collected=canonicalCustomerCollected(loans),
-      active=loans.filter(l=>typeof mfLoanStatusLabel==='function'?mfLoanStatusLabel(l)==='ACTIVE':!l.foreclosed&&!l.postMaturitySettlement).length,
-      kept=ptps.filter(p=>status(p)==='KEPT').length,
-      broken=ptps.filter(p=>status(p)==='BROKEN').length;
-    box.dataset.selected=String(key);
-    box.innerHTML=`<div style="display:flex;justify-content:space-between;gap:7px;align-items:flex-start;flex-wrap:wrap"><div><div style="font-size:.92rem;font-weight:900;color:#fff">${E(primary.name||'-')}</div><div class="mf-phaseb-meta">Customer contacts: ${E(typeof mfContactText==='function'?mfContactText(primary.phone,primary.phone2):(primary.phone||'-'))}</div><div class="mf-phaseb-meta">Address: ${E(primary.address||'-')}</div></div><button class="mf-phaseb-mini" onclick="openCustomerHistoryModalForPhaseB('${E(primary.id)}')">Open Loan History</button></div><div class="mf-phaseb-summary-grid" style="margin-top:8px"><div class="mf-phaseb-summary-item"><small>Loan Accounts</small><b>${loans.length}</b></div><div class="mf-phaseb-summary-item"><small>Active Loans</small><b>${active}</b></div><div class="mf-phaseb-summary-item"><small>Current Outstanding (Principal + Interest due)</small><b>${money(outstanding)}</b></div><div class="mf-phaseb-summary-item"><small>Recorded Customer Payments</small><b>${money(collected)}</b></div><div class="mf-phaseb-summary-item"><small>PTP Kept / Broken</small><b>${kept} / ${broken}</b></div><div class="mf-phaseb-summary-item"><small>Open Follow-ups</small><b>${fus.filter(x=>String(x.status||'OPEN')==='OPEN').length}</b></div></div><div style="margin-top:9px;display:flex;justify-content:space-between;align-items:center;gap:6px"><div style="font-size:.67rem;font-weight:800;color:#fff">PTP History</div><button class="mf-phaseb-mini" onclick="openPtpHistoryModal('${E(resolvedKey)}')">View Customer PTP History</button></div><div class="mf-phaseb-loans">${ptps.slice().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,5).map(p=>`<div class="mf-phaseb-history-line"><div><b>${E(dateLabel(p.promisedDate))}</b> · ${E(p._rawAmount??p.amountText??p.amount??0)} · <b>${E(status(p))}</b></div><div class="mf-phaseb-meta">${E(p.notes||'No note')}</div></div>`).join('')||'<div class="mf-phaseb-meta">No PTP history recorded.</div>'}</div><div style="margin-top:8px;font-size:.67rem;font-weight:800;color:#fff">Follow-up History</div><div class="mf-phaseb-loans">${fus.slice().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,5).map(f=>`<div class="mf-phaseb-history-line"><div><b>${E(dateLabel(f.dueDate))}</b> · ${E(f.outcome||'Pending')} · <b>${E(f.status||'OPEN')}</b></div><div class="mf-phaseb-meta">${E(f.outcomeNotes||f.notes||'No outcome note')}${f.partialAmountReported?` · Partial ${E(money(f.partialAmountReported))} · Balance ${E(money(f.partialRemainingAmount))}`:''}</div></div>`).join('')||'<div class="mf-phaseb-meta">No follow-up history recorded.</div>'}</div><div style="margin-top:8px;font-size:.67rem;font-weight:800;color:#fff">Loan Accounts</div><div class="mf-phaseb-loans">${loans.map(l=>{const p=state.products?.[l.product]||{};return `<div class="mf-phaseb-loan"><b>${E(l.id)}</b> · ${E(p.name||l.product||'-')} · ${E(typeof mfLoanStatusLabel==='function'?mfLoanStatusLabel(l):'-')}<br>Disbursed ${E(dateLabel(l.disbursalDate))} · Outstanding <b>${E(typeof mfPhaseBOutstandingText==='function'?mfPhaseBOutstandingText(l):money(typeof getLoanPending==='function'?getLoanPending(l):0))}</b> · Collector ${E(l.collectorName||'-')}<br>Guarantor: ${E(l.guarantorName||'-')}${typeof mfGuarantorContactText==='function'&&mfGuarantorContactText(l)?` · ${E(mfGuarantorContactText(l))}`:''}</div>`}).join('')}</div>`;
-  };
 
   // ---------- Clean presentation ----------
   const style=document.createElement('style');style.id='mf-phaseb-v3-final-css';style.textContent=`
@@ -15927,10 +15534,7 @@ try{renderPhaseB();}catch(e){console.warn('Phase B linked workflow initial rende
     const box=$('mf-phaseb-followup-list'),count=$('mf-phaseb-follow-result-count');if(!box)return;
     const q=N($('mf-phaseb-follow-search')?.value||'');
     if(!q){if(count)count.textContent='Search customer, mobile, guarantor or Loan ID to load current PTP follow-ups.';box.innerHTML='<div class="mf-phaseb-empty"><b style="color:#cbd5e1">Follow-up Queue is ready.</b><br>Only current PTP follow-ups are shown. Completed commitments leave the queue automatically.</div>';return;}
-    const ts=q.split(' ').filter(Boolean);
-    let rows=(state.recoveryFollowUps||[]).filter(f=>String(f.status||'OPEN')==='OPEN'&&f.ptpId);
-    rows=rows.filter(f=>{const p=(state.ptps||[]).find(x=>String(x.id)===String(f.ptpId));return p&&active(p)&&ts.every(t=>searchHay(p).includes(t)||N([f.dueDate,f.notes].join(' ')).includes(t));});
-    rows.sort((a,b)=>String(a.dueDate||'').localeCompare(String(b.dueDate||''))||String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
+    const rows=mfPhaseBFollowRows();
     if(count)count.textContent=`${rows.length} current PTP follow-up${rows.length===1?'':'s'} found`;
     if(!rows.length){box.innerHTML='<div class="mf-phaseb-empty">No current PTP follow-up matches this search.</div>';return;}
     const t=today();
@@ -16009,16 +15613,6 @@ try{renderPhaseB();}catch(e){console.warn('Phase B linked workflow initial rende
   window.renderPhaseBFollowUps=renderFollowups;
   window.mfPhaseBOpenFollowOutcome=outcomeModal;
   window.outcomeOpen=outcomeModal;
-  // This workflow intentionally has no historical PTP register. Any legacy history modal
-  // from earlier Phase-B builds is disabled so old records cannot reappear through an old UI path.
-  window.openPtpHistoryModal=function(){
-    const m=$('mf-phaseb-ptp-history-modal');if(m)m.remove();
-    return false;
-  };
-  window.renderPtpHistoryModal=function(){return false;};
-  window.savePhaseBFollowUpOutcome=function(){};
-  window.mfPhaseBRescheduleFollowUp=function(){return;};
-  window.mfPhaseBOpenPTPPaymentLedger=function(){return;};
   window.mfPhaseBGetPTPPaymentInfo=function(id){ensure();const p=(state.ptps||[]).find(x=>String(x.id)===String(id));if(!p)return null;return {amount:amount(p),received:Math.min(amount(p),received(p)),balance:balance(p),rows:receiptRows(p)};};
   window.mfPhaseBSetPTPStatus=function(id,status){ensure();const p=(state.ptps||[]).find(x=>String(x.id)===String(id));if(!p)return;const s=String(status||'').toUpperCase();if(s==='OPEN')return;if(s==='KEPT'&&balance(p)>0.005){alert(`PTP is not fully paid. Remaining ${money(balance(p))}.`);return;}state.ptps=state.ptps.filter(x=>String(x.id)!==String(id));state.recoveryFollowUps=state.recoveryFollowUps.filter(f=>String(f.ptpId)!==String(id));persistPhaseB();renderSafe();};
   window.mfPhaseBDeletePTP=function(id){ensure();const p=(state.ptps||[]).find(x=>String(x.id)===String(id));if(!p)return;if(!confirm('Delete this current PTP register entry? This does not change any financial calculation.'))return;state.ptps=state.ptps.filter(x=>String(x.id)!==String(id));state.recoveryFollowUps=state.recoveryFollowUps.filter(f=>String(f.ptpId)!==String(id));persistPhaseB();renderSafe();};
@@ -16933,7 +16527,6 @@ function injectTrace(){
 }
 // Common A–E finding contract. Existing audits remain their source of truth; this layer standardizes their presentation and never writes business data.
 const customRegistry=window.__mfUnifiedAuditSources||{};
-window.mfRegisterUnifiedAuditSource=function(source,findings){customRegistry[String(source||'Unknown')]=Array.isArray(findings)?findings:[];window.__mfUnifiedAuditSources=customRegistry;};
 function normalize(source,rows){return (rows||[]).map((x,index)=>{
  const severity=String(x.severity||x.sev||'info').toLowerCase();const message=String(x.message||x.msg||'Audit finding');const detail=String(x.detail||'');const loanId=String(x.loanId||((message.match(/^([^:]+):/)||[])[1]||''));
  let reason=detail||'The source audit identified a condition that needs review; additional evidence may be required.';
@@ -16969,7 +16562,6 @@ function openCentre(){
  $('mf-v17-audit-findings').addEventListener('click',e=>{const b=e.target.closest('.mf-v17-inspect');if(!b)return;const id=b.dataset.loan,source=b.dataset.source;if(source==='Phase C'&&typeof window.openPhaseCDrilldown==='function'){modal.remove();if(typeof window.openPhaseCPortfolioModal==='function')window.openPhaseCPortfolioModal();setTimeout(()=>{try{window.openPhaseCDrilldown('loan',id);setTimeout(injectTrace,0);}catch(err){alert('Account detail could not open: '+String(err?.message||err));}},100);}else if(source==='Phase A'){modal.remove();if(typeof window.openPhaseAControlModal==='function')window.openPhaseAControlModal();}else{alert(`Finding source: ${source}\nReference: ${id}\nOpen the source module and verify the record before editing. No data was changed.`);}});
  run();
 }
-window.openUnifiedAuditRepairCentre=openCentre;
 function installCard(){const grid=document.querySelector('.mf-advanced-tool-grid');if(!grid||$('mf-v17-unified-audit-card'))return;const card=document.createElement('div');card.className='mf-advanced-tool';card.id='mf-v17-unified-audit-card';card.innerHTML='<b><i class="fa-solid fa-shield-halved" style="color:#67e8f9"></i> Unified Audit & Safe Repair Centre</b><span>Unified read-only findings from Phase A–E with reason, evidence, recommendation, safe repair route and recheck guidance. Missing sources are not treated as PASS.</span><button type="button" class="btn-header btn-blue" id="mf-v17-open-audit">Open Unified Audit Centre</button>';grid.appendChild(card);$('mf-v17-open-audit').onclick=openCentre;}
 function install(){
  // Replace V16's generic warning classification with a separate date-basis information finding.
@@ -17051,7 +16643,6 @@ function runReadOnlyChecks(){
 }
 window.mfPhaseDCollectAudit=function(){return runReadOnlyChecks();};
 function open(){let old=document.getElementById('mf-phase-d-control-modal');if(old)old.remove();const modal=document.createElement('div');modal.id='mf-phase-d-control-modal';modal.className='modal-overlay active';modal.innerHTML=`<div class="modal-card" style="max-width:980px;width:100%;"><div class="modal-title"><span><i class="fa-solid fa-shield-halved" style="color:#67e8f9"></i> Phase D — Control Centre</span><button class="btn-header" type="button" id="mf-phase-d-close">×</button></div><p style="color:#94a3b8;font-size:.76rem;line-height:1.5;margin-bottom:10px">Read-only first pass across Data Health and Reconciliation, plus existing Phase A/B audit findings. Findings are evidence prompts, not automatic declarations of financial error. No customer data is changed.</p><div id="mf-phase-d-summary"></div><div style="display:flex;gap:7px;flex-wrap:wrap;margin:10px 0"><label style="font-size:.7rem;color:#94a3b8">Area <select id="mf-phase-d-area" style="background:#101827;color:#fff;padding:7px;border-radius:7px"><option value="ALL">All areas</option><option>Data Health</option><option>Reconciliation</option></select></label><label style="font-size:.7rem;color:#94a3b8">Severity <select id="mf-phase-d-severity" style="background:#101827;color:#fff;padding:7px;border-radius:7px"><option value="ALL">All severities</option><option value="critical">Critical</option><option value="warning">Warning</option><option value="info">Info</option></select></label><button class="btn-header btn-blue" type="button" id="mf-phase-d-rerun">Run checks again</button></div><div id="mf-phase-d-findings"></div><p style="font-size:.68rem;color:#94a3b8;line-height:1.5;margin-top:10px">Scope limitation: this Phase D first implementation runs structural checks and imports available Phase A/B findings. It does not claim complete independent validation of every report, tax treatment, or all financial calculations. Phase E notifications are not implemented here.</p></div>`;document.body.appendChild(modal);
- let last=null;const render=()=>{last=runReadOnlyChecks();window.__mfPhaseDLastRun=last;const counts={critical:0,warning:0,info:0};last.findings.forEach(x=>{if(counts[x.severity]!==undefined)counts[x.severity]++;});const summary=document.getElementById('mf-phase-d-summary');if(summary)summary.innerHTML=`<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px"><div class="finance-mini-card"><span>Loans scanned</span><b>${last.loans}</b></div><div class="finance-mini-card"><span>Critical</span><b style="color:#f87171">${counts.critical}</b></div><div class="finance-mini-card"><span>Warnings</span><b style="color:#fbbf24">${counts.warning}</b></div><div class="finance-mini-card"><span>Info</span><b>${counts.info}</b></div></div><p style="font-size:.64rem;color:#64748b;margin-top:6px">Last run: ${esc(last.at)} · read-only checks</p>`;show();};const show=()=>{const area=document.getElementById('mf-phase-d-area')?.value||'ALL',sev=document.getElementById('mf-phase-d-severity')?.value||'ALL';const rows=(last?.findings||[]).filter(x=>(area==='ALL'||x.area===area)&&(sev==='ALL'||x.severity===sev));const target=document.getElementById('mf-phase-d-findings');if(!target)return;if(!rows.length){target.innerHTML='<div style="padding:14px;border:1px solid rgba(52,211,153,.2);border-radius:10px;color:#34d399">No findings for the selected filters. This means these checks found none; it is not a statutory audit certification.</div>';return;}target.innerHTML=rows.map(x=>`<section style="border:1px solid rgba(148,163,184,.18);border-radius:10px;padding:11px;margin:8px 0;background:rgba(255,255,255,.025)"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b style="color:${x.severity==='critical'?'#f87171':x.severity==='warning'?'#fbbf24':'#60a5fa'}">${esc(x.severity.toUpperCase())}</b><span style="font-size:.64rem;color:#93c5fd">${esc(x.area)}</span><strong style="color:#fff">${esc(x.title)}</strong></div>${x.record?`<p style="font-size:.68rem;margin-top:5px"><b>Record:</b> ${esc(x.record)}</p>`:''}<p style="font-size:.72rem;margin-top:6px"><b>Reason:</b> ${esc(x.reason)}</p><p style="font-size:.72rem;margin-top:5px"><b>Evidence:</b> ${esc(x.evidence)}</p><p style="font-size:.72rem;margin-top:5px"><b>Recommendation:</b> ${esc(x.recommendation)}</p><p style="font-size:.72rem;margin-top:5px"><b>Safe repair route:</b> ${esc(x.repair)}</p><p style="font-size:.68rem;color:#fbbf24;margin-top:5px"><b>Recheck:</b> ${esc(x.recheck)}</p><p style="font-size:.62rem;color:#64748b;margin-top:5px">No automatic repair performed.</p></section>`).join('');};
  document.getElementById('mf-phase-d-close').onclick=()=>modal.remove();document.getElementById('mf-phase-d-rerun').onclick=render;document.getElementById('mf-phase-d-area').onchange=show;document.getElementById('mf-phase-d-severity').onchange=show;modal.addEventListener('click',e=>{if(e.target===modal)modal.remove();});render();}
 function install(){const grid=document.querySelector('.mf-advanced-tool-grid');if(grid&&!document.getElementById('mf-phase-d-launch-card')){const card=document.createElement('div');card.className='mf-advanced-tool';card.id='mf-phase-d-launch-card';card.innerHTML='<b><i class="fa-solid fa-list-check" style="color:#67e8f9"></i> Phase D — Control Centre</b><span>Read-only Data Health and Reconciliation checks with reasons, evidence, recommendations, safe repair routes and recheck guidance. No automatic financial changes.</span><button class="btn-header btn-blue" type="button" id="mf-phase-d-open">Open Control Centre</button>';grid.appendChild(card);document.getElementById('mf-phase-d-open').onclick=open;}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
@@ -17298,13 +16889,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       if(bank&&upi){const selectedUpi=upi.value;upi.innerHTML=optsUpi(bank.value,selectedUpi);if(selectedUpi&&!upiById(bank.value,selectedUpi))upi.value='';}
     });
   }
-  window.mfPMRefreshAllInlineSources=refreshAllInlineSources;
-  window.mfPMInitPanels=function(){
-    ['fc-disbursal-mode','ps-mode','ex-mode','lp-mode','pay-mode','rp-mode','fc-s-mode','pm-mode','bulk-emi-payment-mode'].forEach(id=>addPanel($(id)));
-    // Bulk rows are rendered on demand; attach source panels to each per-EMI mode selector too.
-    document.querySelectorAll('select.bulk-emi-row-mode[id]').forEach(addPanel);
-    refreshAllInlineSources();
-  };
   window.mfPMResetInline=function(prefix){
     if(mixedDraft[prefix])delete mixedDraft[prefix];
     ['bank','channel','upi','ref','cheque','note'].forEach(k=>{const el=$(`mfpm-${prefix}-${k}`);if(el)el.value='';});
@@ -17462,6 +17046,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     return {ok:true,meta:{transactionId:makeId('TXN'),recordedAt:new Date().toISOString(),deviceId:String(window.mfFirebaseDeviceId||'LOCAL'),mode:kind,channel:kind==='UPI'?'UPI':channel,bankAccountId:bankId,bankNameSnapshot:accountById(bankId)?.bankName||'',accountHolderSnapshot:accountById(bankId)?.accountHolder||'',accountOwnershipSnapshot:accountById(bankId)?.ownershipType||'UNCLASSIFIED',accountMaskedSnapshot:masked(accountById(bankId)?.accountNumber||''),branchSnapshot:accountById(bankId)?.branch||'',ifscSnapshot:accountById(bankId)?.ifsc||'',upiSourceId:upiId,upiApp:u?.appName||'',upiId:u?.upiId||'',reference,chequeNo,narration,direction,transactionAmount:Number(amount)||0,components:[]}};
   };
 
+  window.mfPMInitPanels=function(){
+    ['fc-disbursal-mode','ps-mode','ex-mode','lp-mode','pay-mode','rp-mode','fc-s-mode','pm-mode','bulk-emi-payment-mode'].forEach(id=>addPanel($(id)));
+    document.querySelectorAll('select.bulk-emi-row-mode[id]').forEach(addPanel);
+    refreshAllInlineSources();
+  };
   window.openPaymentManagement=function(){ensure();window.mfPMInitPanels();refreshAllInlineSources();mfPMRender();$('modal-payment-management')?.classList.add('active');};
   function populateStatementBank(){const el=$('mfpm-statement-bank');if(!el)return;const old=el.value;el.innerHTML=optsBanks(old);}
   function renderStatementLines(){
@@ -17538,6 +17127,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     return JSON.stringify([bankId,start,end,eff,a?.openingBalance??null,stmt,led]);
   }
   window.mfPMIsReconReviewCurrent=function(x){return !!x&&x.signature===mfPMReconFingerprint(x.bankId,x.start,x.end);};
+  function mfPMRenderPeriodReconHistory(){const el=$('mfpm-period-recon-history');if(!el)return;const rows=(state.paymentReconciliationReviews||[]).slice().reverse().slice(0,30);el.innerHTML=rows.length?`<h4>Review / Approval Audit Trail (latest ${rows.length})</h4><table class="mfpm-table"><thead><tr><th>Recorded At</th><th>Bank / Period</th><th>Reviewer</th><th>Status</th><th>Difference</th><th>Reason</th></tr></thead><tbody>${rows.map(x=>{const stale=x.signature!==mfPMReconFingerprint(x.bankId,x.start,x.end);return `<tr><td>${esc(x.recordedAt?new Date(x.recordedAt).toLocaleString('en-IN'):'-')}</td><td>${esc(x.bankName||'-')}<br>${esc(x.start||'')} to ${esc(x.end||'')}</td><td>${esc(x.approver||'-')}</td><td>${stale?'STALE — RE-REVIEW REQUIRED':esc(x.status||'REVIEW RECORDED')}</td><td>${money(x.closingDifference||0)}</td><td>${esc(x.reason||'-')}</td></tr>`}).join('')}</tbody></table>`:'<div class="mfpm-note">No period review / approval has been recorded yet.</div>';}
   function mfPMBuildPeriodRecon(){
     ensure();const bankId=$('mfpm-statement-bank')?.value,start=String($('mfpm-recon-start')?.value||'').slice(0,10),end=String($('mfpm-recon-end')?.value||'').slice(0,10),soRaw=String($('mfpm-recon-stmt-opening')?.value??'').trim(),scRaw=String($('mfpm-recon-stmt-closing')?.value??'').trim();
     if(!bankId||!accountById(bankId))throw Error('Select a valid bank account first.');if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end)||start>end)throw Error('Choose a valid period start and end date.');
@@ -17554,8 +17144,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const result={bankId,bankName:a.bankName||'Bank',start,end,statementOpening:stmtOpen,statementClosing:stmtClose,ledgerOpening:ledgerOpen,ledgerMovement,ledgerClosing:ledgerClose,statementMoneyIn:stmtIn,statementMoneyOut:stmtOut,statementMovement:stmtMovement,statementCalculatedClosing:stmtRollForward,openingDifference:openDiff,statementRollForwardDifference:rollDiff,closingDifference:closeDiff,statementLineCount:stmt.length,matched:stmtMatched,differences:stmtDiff,unmatched:stmtUnmatched,status:issues.length?'REVIEW REQUIRED':'RECONCILED — REVIEW REQUIRED BEFORE APPROVAL',issues,signature:mfPMReconFingerprint(bankId,start,end),calculatedAt:new Date().toISOString()};
     return result;
   }
-  function mfPMRenderPeriodReconHistory(){const el=$('mfpm-period-recon-history');if(!el)return;const rows=(state.paymentReconciliationReviews||[]).slice().reverse().slice(0,30);el.innerHTML=rows.length?`<h4>Review / Approval Audit Trail (latest ${rows.length})</h4><table class="mfpm-table"><thead><tr><th>Recorded At</th><th>Bank / Period</th><th>Reviewer</th><th>Status</th><th>Difference</th><th>Reason</th></tr></thead><tbody>${rows.map(x=>{const stale=x.signature!==mfPMReconFingerprint(x.bankId,x.start,x.end);return `<tr><td>${esc(x.recordedAt?new Date(x.recordedAt).toLocaleString('en-IN'):'-')}</td><td>${esc(x.bankName||'-')}<br>${esc(x.start||'')} to ${esc(x.end||'')}</td><td>${esc(x.approver||'-')}</td><td>${stale?'STALE — RE-REVIEW REQUIRED':esc(x.status||'REVIEW RECORDED')}</td><td>${money(x.closingDifference||0)}</td><td>${esc(x.reason||'-')}</td></tr>`}).join('')}</tbody></table>`:'<div class="mfpm-note">No period review / approval has been recorded yet.</div>';}
-  window.mfPMCalculatePeriodRecon=function(){try{const r=mfPMBuildPeriodRecon();window.__mfPMCurrentPeriodRecon=r;const el=$('mfpm-period-recon-result');if(el)el.innerHTML=`<div class="mfpm-kpis"><div class="mfpm-kpi"><small>Ledger Opening</small><b>${money(r.ledgerOpening)}</b></div><div class="mfpm-kpi"><small>Ledger Movement (Net)</small><b>${money(r.ledgerMovement)}</b></div><div class="mfpm-kpi"><small>Calculated Ledger Closing</small><b>${money(r.ledgerClosing)}</b></div><div class="mfpm-kpi"><small>Statement Closing</small><b>${money(r.statementClosing)}</b></div><div class="mfpm-kpi"><small>Opening Difference</small><b>${money(r.openingDifference)}</b></div><div class="mfpm-kpi"><small>Closing Difference</small><b>${money(r.closingDifference)}</b></div></div><p><b>Statement roll-forward:</b> ${money(r.statementOpening)} + ${money(r.statementMoneyIn)} − ${money(r.statementMoneyOut)} = ${money(r.statementCalculatedClosing)} · Statement closing entered: ${money(r.statementClosing)} · Difference: ${money(r.statementRollForwardDifference)}</p><p><b>Imported statement rows:</b> ${r.statementLineCount} · Matched ${r.matched} · Amount differences ${r.differences} · Unmatched ${r.unmatched}</p><p><b>Status:</b> ${esc(r.status)}${r.issues.length?'<br>'+r.issues.map(esc).join(' · '):'<br>All tested arithmetic comparisons are within ₹0.01; reviewer approval is still required.'}</p>`;mfPMRenderPeriodReconHistory();return r;}catch(e){alert(e.message||String(e));return null;}};
+    window.mfPMCalculatePeriodRecon=function(){try{const r=mfPMBuildPeriodRecon();window.__mfPMCurrentPeriodRecon=r;const el=$('mfpm-period-recon-result');if(el)el.innerHTML=`<div class="mfpm-kpis"><div class="mfpm-kpi"><small>Ledger Opening</small><b>${money(r.ledgerOpening)}</b></div><div class="mfpm-kpi"><small>Ledger Movement (Net)</small><b>${money(r.ledgerMovement)}</b></div><div class="mfpm-kpi"><small>Calculated Ledger Closing</small><b>${money(r.ledgerClosing)}</b></div><div class="mfpm-kpi"><small>Statement Closing</small><b>${money(r.statementClosing)}</b></div><div class="mfpm-kpi"><small>Opening Difference</small><b>${money(r.openingDifference)}</b></div><div class="mfpm-kpi"><small>Closing Difference</small><b>${money(r.closingDifference)}</b></div></div><p><b>Statement roll-forward:</b> ${money(r.statementOpening)} + ${money(r.statementMoneyIn)} − ${money(r.statementMoneyOut)} = ${money(r.statementCalculatedClosing)} · Statement closing entered: ${money(r.statementClosing)} · Difference: ${money(r.statementRollForwardDifference)}</p><p><b>Imported statement rows:</b> ${r.statementLineCount} · Matched ${r.matched} · Amount differences ${r.differences} · Unmatched ${r.unmatched}</p><p><b>Status:</b> ${esc(r.status)}${r.issues.length?'<br>'+r.issues.map(esc).join(' · '):'<br>All tested arithmetic comparisons are within ₹0.01; reviewer approval is still required.'}</p>`;mfPMRenderPeriodReconHistory();return r;}catch(e){alert(e.message||String(e));return null;}};
   window.mfPMApprovePeriodRecon=function(){const r=window.mfPMCalculatePeriodRecon();if(!r)return;const approver=String($('mfpm-recon-approver')?.value||'').trim(),reason=String($('mfpm-recon-reason')?.value||'').trim(),accept=!!$('mfpm-recon-accept-exceptions')?.checked;if(!approver){alert('Enter the reviewer / approver name.');return;}if(!reason){alert('Enter a review note / reason.');return;}if(r.issues.length&&!accept){alert('Exceptions remain. Review them and tick “I reviewed and accept the listed exceptions” only if you intentionally record approval with exceptions.');return;}if(!confirm(r.issues.length?'Record this review with acknowledged exceptions? This does not lock the period.':'Record this reconciliation review? This does not lock the period.'))return;const rec={id:makeId('REVIEW'),recordedAt:new Date().toISOString(),bankId:r.bankId,bankName:r.bankName,start:r.start,end:r.end,approver,reason,status:r.issues.length?'APPROVED WITH EXCEPTIONS':'APPROVED — RECONCILED',statementOpening:r.statementOpening,statementClosing:r.statementClosing,ledgerOpening:r.ledgerOpening,ledgerMovement:r.ledgerMovement,ledgerClosing:r.ledgerClosing,statementMoneyIn:r.statementMoneyIn,statementMoneyOut:r.statementMoneyOut,statementCalculatedClosing:r.statementCalculatedClosing,openingDifference:r.openingDifference,statementRollForwardDifference:r.statementRollForwardDifference,closingDifference:r.closingDifference,statementLineCount:r.statementLineCount,matched:r.matched,differences:r.differences,unmatched:r.unmatched,issues:r.issues.slice(),signature:r.signature,deviceId:String(window.mfFirebaseDeviceId||'LOCAL')};state.paymentReconciliationReviews.push(rec);if(state.paymentReconciliationReviews.length>1000)state.paymentReconciliationReviews.splice(0,state.paymentReconciliationReviews.length-1000);mfPMAudit('PERIOD_RECON_REVIEW','Bank Statement Reconciliation',r.bankId,null,rec);try{mfScaleMarkDirty('root');}catch(e){}persist();mfPMRenderPeriodReconHistory();alert('Review recorded. This is an application audit record, not a cryptographic signature or period lock.');};
   window.mfPMExportPeriodRecon=function(wb){ensure();const rows=[['Recorded At','Bank','Bank ID','Period Start','Period End','Reviewer','Reason','Status','Statement Opening','Ledger Opening','Opening Difference','Statement Money In','Statement Money Out','Statement Calculated Closing','Entered Statement Closing','Ledger Movement','Calculated Ledger Closing','Closing Difference','Statement Roll-forward Difference','Statement Rows','Matched','Differences','Unmatched','Signature Snapshot','Device']];(state.paymentReconciliationReviews||[]).forEach(x=>rows.push([x.recordedAt,x.bankName,x.bankId,x.start,x.end,x.approver,x.reason,x.status,x.statementOpening,x.ledgerOpening,x.openingDifference,x.statementMoneyIn,x.statementMoneyOut,x.statementCalculatedClosing,x.statementClosing,x.ledgerMovement,x.ledgerClosing,x.closingDifference,x.statementRollForwardDifference,x.statementLineCount,x.matched,x.differences,x.unmatched,x.signature===mfPMReconFingerprint(x.bankId,x.start,x.end)?'CURRENT':'STALE — RE-REVIEW',x.deviceId]));if(wb&&typeof XLSX!=='undefined')XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'Recon_Review_Audit');return rows;};
   window.mfPMExportReconReviewAudit=async function(){try{await mfEnsureXlsxLibrary();}catch(e){alert(e.message||String(e));return;}const wb=XLSX.utils.book_new();window.mfPMExportPeriodRecon(wb);XLSX.writeFile(wb,`Bank_Reconciliation_Review_Audit_${today()}.xlsx`);};
@@ -17775,7 +17364,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   window.mfPMRenderLedger=function(){mfpmLedgerPage=1;renderLedger();};
 
   // Generic payment source panel read by transaction handlers.
-  window.mfPMReadInlineMeta=window.mfPMReadInlineMeta;
   const origRead=window.mfPMReadInlineMeta;
   // Initialize after all current markup has been parsed.
   window.mfPMInitPanels();
