@@ -6,8 +6,62 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Loan Management</title>
-    <meta name="mf-build" content="V55-AUDIT-REV22.13-PRINT-SCHEDULE-CACHE-2026-12-01">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <meta name="mf-build" content="V55-AUDIT-REV25-SAFE-RESTORE-XSS-ESCAPE-2026-12-03">
+    <script>
+/* SRI resilience: integrity is a hard gate — if a CDN ever ships different bytes the
+   browser blocks the file and fires error. These helpers re-load the same file without
+   integrity so an SRI mismatch can never leave the app without Firebase, Excel or icons.
+   Business data is never touched by this bootstrap. */
+(function(){
+  window.mfSriFallbackStyle=function(el){
+    try{
+      if(!el || !el.href) return;
+      var link=document.createElement('link');
+      link.rel='stylesheet'; link.href=el.href;
+      // Without the original CORS mode the fallback stylesheet would load opaque and
+      // its rules/fonts could be restricted, so carry crossorigin/media across.
+      if(el.crossOrigin) link.crossOrigin=el.crossOrigin;
+      if(el.media) link.media=el.media;
+      (document.head||document.documentElement).appendChild(link);
+    }catch(e){}
+  };
+  // Firebase compat files are loaded here (not as HTML defer tags) so their execution
+  // order is guaranteed: auth/firestore never start before the app SDK has loaded.
+  // Each file keeps its SRI hash; if a CDN digest ever mismatches, that same file is
+  // retried without integrity and the sequence continues with the next file.
+  function mfFirebaseScript(url,integrity,next){
+    var finish=function(){ try{ next(); }catch(e){} };
+    var s=document.createElement('script');
+    s.src=url; s.async=false; s.crossOrigin='anonymous';
+    if(integrity) s.integrity=integrity;
+    s.onload=finish;
+    s.onerror=function(){
+      if(!integrity){ finish(); return; }
+      var retry=document.createElement('script');
+      retry.src=url; retry.async=false; retry.crossOrigin='anonymous';
+      retry.onload=finish; retry.onerror=finish;
+      (document.head||document.documentElement).appendChild(retry);
+    };
+    (document.head||document.documentElement).appendChild(s);
+  }
+  // Single loader hook so a diagnostic can verify the sequence/failure path without
+  // touching the live app state.
+  window.mfSriFirebaseLoader=function(url,integrity,next){ mfFirebaseScript(url,integrity,next); };
+  (function(){
+    var files=[
+      ['https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js','sha384-1hBNr0agKHNFwbheHcAJzeLri4PPLTLbaXUH5d9CauwS3A/PrkIt2tzxBJK3bHjY'],
+      ['https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js','sha384-QCZO5nLB2oUUv0yv01wZHylPt2CPzKdo0YnmSYCTIOo8XPPIlsIP3f1cikv2oiJ1'],
+      ['https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js','sha384-qhzYx5B1KizZLjRTmJkBWYES6I+tL9Qz1J8BmFNo/18Ix+AtopUC1cuY3VW43Pe0']
+    ];
+    var load=function(i){
+      if(i>=files.length) return;
+      window.mfSriFirebaseLoader(files[i][0],files[i][1],function(){ load(i+1); });
+    };
+    load(0);
+  })();
+})();
+</script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous" onerror="window.mfSriFallbackStyle&&window.mfSriFallbackStyle(this)">
     <script>
 /* XLSX resilience bootstrap: try the primary CDN first, then independent mirrors.
    This runs before the application scripts and does not touch business data. */
@@ -52,12 +106,11 @@
   window.addEventListener('load',function(){if(!valid()&&window.mfXlsxLibraryStatus.state!=='unavailable')window.mfLoadXlsxFallback(0);else if(valid())window.mfXlsxLibraryStatus.state='ready';});
 })();
 </script>
-<script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" onload="window.mfValidateXlsxLibrary&&window.mfValidateXlsxLibrary()" onerror="window.mfLoadXlsxFallback&&window.mfLoadXlsxFallback(0)"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous" onload="window.mfValidateXlsxLibrary&&window.mfValidateXlsxLibrary()" onerror="window.mfLoadXlsxFallback&&window.mfLoadXlsxFallback(0)"></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
-    <!-- Firebase Real-Time Sync (fast, no re-login needed, works across mobile + laptop) -->
-    <script defer src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
+    <!-- Firebase Real-Time Sync (fast, no re-login needed, works across mobile + laptop).
+         The three compat files are loaded in order by the SRI bootstrap in <head>, so
+         auth/firestore can never start before the app SDK, even on an SRI failure. -->
     <style>
         :root {
             --bg-body: #090d16;
@@ -1771,6 +1824,12 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                         <div id="mf-phaseb-customer-detail" class="mf-phaseb-card" style="padding:9px;background:rgba(255,255,255,.018);">Select a customer to open the 360 view. This view is read-only for financial values.</div>
                     </div>
                 </section>
+                <section class="mf-phaseb-card" id="mf-phaseb-orphan-card" style="display:none;">
+                    <div class="mf-phaseb-head"><b><i class="fa-solid fa-link" style="color:#fbbf24;"></i> Product missing — repair queue</b><span style="font-size:.59rem;color:#64748b;">Loans whose product record is missing</span></div>
+                    <div id="mf-phaseb-orphan-count" class="mf-phaseb-result-count"></div>
+                    <div id="mf-phaseb-orphan-list" class="mf-phaseb-list"></div>
+                    <div class="mf-phaseb-audit" style="margin-top:8px;"><b style="color:#fff;">Operational repair only:</b> linking a product recalculates that loan's EMI schedule, balance and status from the product record. No payment, settlement, PTP or follow-up record is changed.</div>
+                </section>
                 <div id="mf-phaseb-audit-result"></div>
             </div>
         </div>
@@ -3133,7 +3192,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
 
             <div class="secure-cloud-grid">
                 <div class="secure-cloud-card"><b>⚡ IndexedDB Local Database</b><span>Fast, asynchronous browser storage. Existing localStorage data is migrated automatically.</span></div>
-                <div class="secure-cloud-card"><b>☁️ Google Drive Backup</b><span>Encrypted secondary backup/recovery. After a one-time manual connection, Drive backup runs quietly while this page is open, using only a still-valid saved authorization. Firebase remains the automatic operational sync path.</span></div>
+                <div class="secure-cloud-card"><b>☁️ Google Drive Backup</b><span>Encrypted secondary backup/recovery. Backup and restore are manual by default; optional automatic backup (minimum 6-hour interval, never opens a Google popup) can be enabled in the Drive section. Firebase remains the automatic operational sync path.</span></div>
                 <div class="secure-cloud-card"><b>🧩 Versioned Recovery</b><span>Local recovery versions are kept separately so you can restore an earlier safe point if needed.</span></div>
                 <div class="secure-cloud-card"><b>📊 Excel & JSON Export</b><span>Your existing reports/export and one-click JSON backup remain available.</span></div>
             </div>
@@ -3183,6 +3242,8 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             <div style="margin-top:12px;border-top:1px solid var(--border-subtle);padding-top:12px;">
                 <div style="font-size:.82rem;font-weight:800;color:#fff;margin-bottom:7px;">Google Drive Backup & Recovery</div>
                 <button type="button" class="btn-header btn-green" style="width:100%;justify-content:center;" onclick="connectGoogleDrive()"><i class="fa-brands fa-google-drive"></i> Connect My Google Drive</button>
+                <button type="button" class="btn-header btn-blue" style="width:100%;justify-content:center;margin-top:7px;background:#1e293b;color:#fff;border:1px solid var(--border-subtle);" onclick="disconnectGoogleDrive()"><i class="fa-solid fa-link-slash"></i> Disconnect &amp; Revoke Google Drive</button>
+                <label style="display:flex;align-items:center;gap:6px;font-size:.66rem;color:#94a3b8;margin-top:7px;cursor:pointer;"><input type="checkbox" id="mf-drive-auto-backup" onchange="mfSetDriveAutoBackupEnabled(this.checked)" style="accent-color:#22c55e;"> Enable automatic encrypted backup while this page is open (minimum 6-hour interval; never opens a Google popup)</label>
                 <details class="mf-cloud-config-details">
                     <summary><span><i class="fa-solid fa-sliders me-1"></i> Google Drive connection settings</span><span style="font-weight:600;color:#64748b;">Advanced</span></summary>
                     <div class="mf-cloud-config-body">
@@ -3364,6 +3425,24 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             <div id="mf-loan-audit-summary"></div>
             <div id="mf-loan-audit-results" style="max-height:54vh;overflow:auto;"></div>
             <div style="display:flex;gap:7px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px;"><button class="btn-header btn-blue" onclick="runLoanIntegrityAudit(true)"><i class="fa-solid fa-rotate"></i> Re-run Audit</button><button class="btn-header btn-purple" onclick="exportLoanAuditReport()"><i class="fa-solid fa-download"></i> Export Audit</button></div>
+        </div>
+    </div>
+
+    <!-- ORPHAN LOAN → PRODUCT LINK REPAIR -->
+    <div class="modal-overlay" id="modal-link-product">
+        <div class="modal-card" style="max-width:560px;width:96%;">
+            <div class="modal-title"><span id="mf-link-product-heading"><i class="fa-solid fa-link" style="color:#60a5fa;"></i> Link product</span><i class="fa-solid fa-xmark" onclick="closeLinkProductModal()" style="cursor:pointer;color:#94a3b8;"></i></div>
+            <input type="hidden" id="mf-link-product-loan">
+            <div id="mf-link-product-meta" style="padding:9px 10px;border-radius:9px;background:rgba(251,191,36,.06);border:1px solid rgba(251,191,36,.2);font-size:.68rem;color:#cbd5e1;line-height:1.5;margin-bottom:10px;"></div>
+            <div class="form-group">
+                <label>Product *</label>
+                <select id="mf-link-product-code"></select>
+            </div>
+            <div style="margin-top:8px;font-size:.64rem;color:#94a3b8;line-height:1.5;">EMI schedule, pending balance, status and risk are recalculated from the selected product. Choose the product with this loan's original terms — a different tenure or EMI changes the schedule and the reports.</div>
+            <div style="display:flex;gap:7px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px;">
+                <button type="button" class="btn-header" onclick="closeLinkProductModal()">Cancel</button>
+                <button type="button" class="btn-header btn-blue" onclick="mfRelinkLoanProduct()"><i class="fa-solid fa-link"></i> Link product &amp; recalculate</button>
+            </div>
         </div>
     </div>
 
@@ -6012,6 +6091,43 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const overlay = document.getElementById('app-lock-overlay');
             if (overlay) { overlay.style.display = 'flex'; setTimeout(() => document.getElementById('app-lock-input')?.focus(), 200); }
         }
+        // Manual and idle re-lock for shared devices. Re-locking drops the in-memory
+        // Cloud PIN and Drive access so no background upload can run while locked; the
+        // encrypted device wrappers stay on disk and are restored after a correct unlock.
+        const MF_AUTO_LOCK_AFTER_MS = 5*60*1000;
+        let mfHiddenAt = 0;
+        function lockAppNow(reason){
+            if(!isAppLockSet()) return false;
+            mfAppUnlockedThisSession = false;
+            mfCloudPinMemory = '';
+            googleAccessToken = null; googleTokenExpiresAt = 0;
+            try{ clearTimeout(cloudSyncTimer); cloudSyncTimer=null; }catch(e){}
+            const pin=document.getElementById('cloud-encryption-pin'); if(pin) pin.value='';
+            const remember=document.getElementById('cloud-pin-remember'); if(remember) remember.checked=false;
+            const input=document.getElementById('app-lock-input'); if(input) input.value='';
+            const err=document.getElementById('app-lock-error'); if(err) err.innerText='';
+            const overlay=document.getElementById('app-lock-overlay');
+            if(overlay){ overlay.style.display='flex'; setTimeout(()=>document.getElementById('app-lock-input')?.focus(),150); }
+            try{ mfRefreshDriveBackupUi(); updateSecureCloudStatus(); }catch(e){}
+            if(reason) mfLocalAudit('APP_LOCK_LOCKED',String(reason));
+            return true;
+        }
+        document.addEventListener('visibilitychange',()=>{
+            if(document.hidden){
+                mfHiddenAt = Date.now();
+                // Never leave an unattended automatic Drive upload timer running.
+                try{ clearTimeout(cloudSyncTimer); cloudSyncTimer=null; }catch(e){}
+                return;
+            }
+            const awayMs = mfHiddenAt ? Date.now()-mfHiddenAt : 0;
+            mfHiddenAt = 0;
+            if(isAppLockSet() && !mfAppUnlockedThisSession) return;
+            if(isAppLockSet() && awayMs >= MF_AUTO_LOCK_AFTER_MS){
+                lockAppNow('Auto-locked after this page was hidden for '+Math.round(awayMs/60000)+' minute(s).');
+                return;
+            }
+            try{ scheduleAutomaticCloudSync(); }catch(e){}
+        });
 
         // Secure device convenience: persist only an encrypted Drive PIN. The raw PIN is never stored.
         // IMPORTANT: use a dedicated IndexedDB database for the non-exportable wrapper key. Keeping the
@@ -6255,7 +6371,8 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:7px;">
                         <button class="btn-header btn-blue" style="justify-content:center;" onclick="setAppLockPin()"><i class="fa-solid fa-rotate"></i> Change PIN</button>
                         <button class="btn-header" style="background:#3f1d2e;color:#fb7185;justify-content:center;" onclick="removeAppLockPin()"><i class="fa-solid fa-lock-open"></i> Remove Lock</button>
-                    </div>`;
+                    </div>
+                    <button class="btn-header btn-blue" style="width:100%;justify-content:center;margin-top:7px;" onclick="lockAppNow('Manual lock')"><i class="fa-solid fa-lock"></i> Lock Now</button>`;
             } else {
                 wrap.innerHTML = `
                     <div style="font-size:.68rem;color:#94a3b8;margin-bottom:8px;">No lock is set — anyone with this link can currently open the app. Set a PIN so it's required every time the app is opened.</div>
@@ -6311,6 +6428,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 mfSchedulePersistRender(options.renderScope||'all');
                 queueAutomaticVersionedBackup();
                 scheduleFirebasePush();
+                scheduleAutomaticCloudSync();
                 mfScaleBuildLocalEntities(false).then(mirrored=>{if(mirrored) mfScaleResetDirty();}).catch(console.warn);
                 mfScaleScheduleMirror();
             },err=>{
@@ -6328,10 +6446,48 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             if(ds) ds.textContent='🟡 Automatic Drive backup pending: '+String(reason||'Reconnect Google Drive manually to resume.');
             updateSecureCloudStatus('🟡 Google Drive backup pending: '+String(reason||'A manual reconnect may be required.')+'. Local IndexedDB and Firebase sync remain active.',true);
         }
+        // Automatic Drive backup is OPT-IN, debounced and rate-limited. It never opens
+        // Google UI, so an expired authorization is reported as pending instead.
+        const MF_DRIVE_AUTO_BACKUP_ENABLED_KEY='MF_DRIVE_AUTO_BACKUP_ENABLED';
+        function mfDriveAutoBackupEnabled(){
+            try{ return localStorage.getItem(MF_DRIVE_AUTO_BACKUP_ENABLED_KEY)==='1'; }catch(e){ return false; }
+        }
+        function mfDriveAutoBackupAllowed(){
+            try{
+                if(!mfDriveAutoBackupEnabled()) return false;
+                if(!mfFirebaseUser || !getCloudPin() || !mfGoogleDriveIsConfigured()) return false;
+                // Never upload while the App Lock is engaged on a shared device.
+                if(typeof isAppLockSet==='function' && isAppLockSet() && !mfAppUnlockedThisSession) return false;
+                return true;
+            }catch(e){ return false; }
+        }
+        function mfSetDriveAutoBackupEnabled(on){
+            try{ localStorage.setItem(MF_DRIVE_AUTO_BACKUP_ENABLED_KEY,on?'1':'0'); }catch(e){}
+            const cb=document.getElementById('mf-drive-auto-backup'); if(cb) cb.checked=!!on;
+            if(on){ scheduleAutomaticCloudSync(); }
+            else{ clearTimeout(cloudSyncTimer); cloudSyncTimer=null; try{localStorage.removeItem('MF_DRIVE_AUTO_BACKUP_PENDING');}catch(e){} }
+            mfRefreshDriveBackupUi();
+        }
         function scheduleAutomaticCloudSync(){
             clearTimeout(cloudSyncTimer);
             cloudSyncTimer=null;
-            // Drive uploads are started only by the manual backup button.
+            if(!mfDriveAutoBackupAllowed()) return;
+            cloudSyncTimer=setTimeout(async()=>{
+                cloudSyncTimer=null;
+                try{
+                    if(cloudSyncBusy || !mfDriveAutoBackupAllowed()) return;
+                    const last=Number(new Date(localStorage.getItem(MF_LAST_DRIVE_BACKUP_AT_KEY)||0).getTime())||0;
+                    if(last && Date.now()-last<MF_DRIVE_AUTO_BACKUP_MIN_INTERVAL_MS) return;
+                    if(!(await getGoogleTokenSilently())){
+                        mfDriveAutoBackupPending('Saved Google authorization expired — press Connect Google Drive once to resume automatic backup.');
+                        return;
+                    }
+                    await syncNowToGoogleDrive(true);
+                }catch(e){
+                    mfDriveAutoBackupPending('Automatic backup failed: '+(e?.message||e));
+                }
+            },MF_DRIVE_AUTO_BACKUP_DEBOUNCE_MS);
+            mfRefreshDriveBackupUi();
         }
 
         function markCloudSynced(){
@@ -6397,7 +6553,10 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             }catch(e){}
         }
         function mfRefreshDriveBackupUi(){
-            const ds=document.getElementById('drive-last-sync'); if(!ds) return;
+            const ds=document.getElementById('drive-last-sync');
+            const cb=document.getElementById('mf-drive-auto-backup');
+            if(cb) cb.checked=!!mfDriveAutoBackupEnabled();
+            if(!ds) return;
             try{
                 const partial=localStorage.getItem('MF_DRIVE_BACKUP_PARTIAL_STATUS');
                 if(partial){
@@ -6406,9 +6565,16 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     ds.textContent='⚠ Partial backup: Current Database uploaded '+when+', but the timestamped recovery point failed. Retry Backup to Google Drive to complete a verified backup.';
                     return;
                 }
+                const pending=localStorage.getItem('MF_DRIVE_AUTO_BACKUP_PENDING');
+                if(pending){
+                    let info=null; try{info=JSON.parse(pending);}catch(e){}
+                    ds.textContent='🟡 Automatic backup pending: '+(info?.reason||'Reconnect Google Drive once to resume.')+' Local IndexedDB and Firebase sync remain active.';
+                    return;
+                }
                 const last=localStorage.getItem(MF_LAST_DRIVE_BACKUP_AT_KEY);
-                if(last){ ds.textContent='Last complete encrypted backup: '+new Date(last).toLocaleString('en-IN')+' · Current Database and timestamped recovery point both uploaded.'; }
-                else ds.textContent='Use Backup to Google Drive to create an encrypted backup manually.';
+                const auto=mfDriveAutoBackupEnabled()?'Automatic backup runs after a save (minimum 6-hour interval, never opens a Google popup).':'Automatic backup is off; use Backup to Google Drive for a manual backup.';
+                if(last) ds.textContent='Last complete encrypted backup: '+new Date(last).toLocaleString('en-IN')+' · '+auto;
+                else ds.textContent='No encrypted Drive backup on this device yet. '+auto;
             }catch(e){}
         }
         function updateSecureCloudStatus(message,warning=false){
@@ -6591,6 +6757,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 if (tab === 'phaseb') {
                     mfPhaseBEnsureState();
                     renderPhaseB();
+                    if(typeof renderPhaseBOrphanLoans==='function') renderPhaseBOrphanLoans();
                 }
                 if (tab === 'feed') {
                     if(typeof renderBusinessGrowthChart==='function') renderBusinessGrowthChart();
@@ -6769,8 +6936,9 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                             if(typeof renderProductFilters==='function') renderProductFilters();
                             if(typeof renderFeed==='function') renderFeed();
                             if(typeof renderUpcomingEmiSchedule==='function') renderUpcomingEmiSchedule();
-                        }else if(tab==='phaseb' && typeof renderPhaseB==='function'){
-                            renderPhaseB();
+                        }else if(tab==='phaseb'){
+                            if(typeof renderPhaseB==='function') renderPhaseB();
+                            if(typeof renderPhaseBOrphanLoans==='function') renderPhaseBOrphanLoans();
                         }
                     }else renderAll();
                 }catch(e){ console.error('Deferred render failed',e); }
@@ -6810,6 +6978,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             }else if(tab==='phaseb'){
                 mfPhaseBEnsureState();
                 if(typeof renderPhaseB==='function') renderPhaseB();
+                if(typeof renderPhaseBOrphanLoans==='function') renderPhaseBOrphanLoans();
             }
             // NPA is intentionally filter-first; opening it initializes its controls in setTab().
         }
@@ -6931,9 +7100,9 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                         <div class="client-header">
                             <div>
                                 <span class="expense-badge">${s.id}</span>
-                                <b style="font-size: 0.95rem; margin-left: 5px; color:#60a5fa; cursor:pointer; text-decoration:underline;" onclick="openStaffPayrollDetail('${s.id}')" title="View complete payroll history">${s.name}</b>
+                                <b style="font-size: 0.95rem; margin-left: 5px; color:#60a5fa; cursor:pointer; text-decoration:underline;" onclick="openStaffPayrollDetail('${s.id}')" title="View complete payroll history">${mfEscText(s.name)}</b>
                                 <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 2px;">
-                                    <i class="fa-solid fa-briefcase me-1"></i> ${s.role} · <span style="color:#34d399; font-weight:700;">₹${s.salary.toLocaleString('en-IN')}/mo</span>
+                                    <i class="fa-solid fa-briefcase me-1"></i> ${mfEscText(s.role)} · <span style="color:#34d399; font-weight:700;">₹${s.salary.toLocaleString('en-IN')}/mo</span>
                                 </div>
                             </div>
                             <div style="text-align:right;">
@@ -7100,7 +7269,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                         <div style="text-align:right;white-space:nowrap;"><div style="font-size:1rem;font-weight:900;color:${accent};">₹${catTotal.toLocaleString('en-IN')}</div><div style="font-size:.61rem;color:#64748b;margin-top:2px;">${entries.length} entries</div></div>
                     </div>
                     <div class="opex-action-row">
-                        <button type="button" class="opex-mini-btn" onclick="openExpenseCategoryDetail(decodeURIComponent('${encodeURIComponent(category)}'),'${monthFilter}','${yearFilter}')"><i class="fa-solid fa-eye"></i> Details</button>
+                        <button type="button" class="opex-mini-btn" onclick="openExpenseCategoryDetail('${mfJsAttr(category)}','${mfJsAttr(monthFilter)}','${mfJsAttr(yearFilter)}')"><i class="fa-solid fa-eye"></i> Details</button>
                         ${latestIndex>=0?`<button type="button" class="opex-mini-btn" onclick="openEditExpenseModal(${latestIndex})"><i class="fa-solid fa-pen"></i> Edit Latest</button><button type="button" class="opex-mini-btn danger" onclick="deleteExpenseEntry(${latestIndex})"><i class="fa-solid fa-trash"></i> Delete Latest</button>`:''}
                     </div>
                 </div>`;
@@ -7250,7 +7419,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             }).join('') : `<tr><td colspan="7" style="text-align:center;padding:20px;color:#64748b;">No salary payments recorded for this staff member.</td></tr>`;
             const yearRows = Object.keys(byYear).sort().reverse().map(y=>`<span style="display:inline-block;padding:5px 8px;margin:2px;border-radius:7px;background:rgba(96,165,250,.08);border:1px solid var(--border-subtle);">${y}: <b style="color:#fff;">₹${byYear[y].toLocaleString('en-IN')}</b></span>`).join('');
             document.getElementById('staff-detail-content').innerHTML = `
-                <div style="background:rgba(255,255,255,.04);padding:12px;border-radius:12px;border:1px solid var(--border-subtle);margin-bottom:12px;"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;"><div><div style="font-size:1.05rem;font-weight:800;color:#fff;">${s.name}</div><div style="color:#94a3b8;font-size:.76rem;">${s.id} · ${s.role} · ${s.phone||'-'}</div></div><div style="text-align:right;"><div style="font-size:.68rem;color:#94a3b8;">Designated Monthly Salary</div><b style="font-size:1.15rem;color:#34d399;">₹${(s.salary||0).toLocaleString('en-IN')}</b></div></div></div>
+                <div style="background:rgba(255,255,255,.04);padding:12px;border-radius:12px;border:1px solid var(--border-subtle);margin-bottom:12px;"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;"><div><div style="font-size:1.05rem;font-weight:800;color:#fff;">${mfEscText(s.name)}</div><div style="color:#94a3b8;font-size:.76rem;">${s.id} · ${mfEscText(s.role)} · ${mfEscText(s.phone||'-')}</div></div><div style="text-align:right;"><div style="font-size:.68rem;color:#94a3b8;">Designated Monthly Salary</div><b style="font-size:1.15rem;color:#34d399;">₹${(s.salary||0).toLocaleString('en-IN')}</b></div></div></div>
                 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:12px;"><div class="kpi-card" style="padding:9px;"><div class="kpi-label">Total Paid</div><div class="kpi-val" style="font-size:1rem;color:#f472b6;">₹${total.toLocaleString('en-IN')}</div></div><div class="kpi-card" style="padding:9px;"><div class="kpi-label">Payments</div><div class="kpi-val" style="font-size:1rem;color:#60a5fa;">${payments.length}</div></div><div class="kpi-card" style="padding:9px;"><div class="kpi-label">Salary Periods</div><div class="kpi-val" style="font-size:1rem;color:#fbbf24;">${uniqueMonths.length}</div></div></div>
                 <div style="margin-bottom:10px;"><b style="color:#60a5fa;font-size:.8rem;">Year-wise Salary Paid</b><div style="margin-top:5px;">${yearRows || '<span style="color:#64748b;font-size:.75rem;">No payments yet.</span>'}</div></div>
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;gap:8px;"><b style="color:#60a5fa;font-size:.84rem;"><i class="fa-solid fa-clock-rotate-left me-1"></i>Complete Salary Payment History</b><button class="btn-header btn-green" style="padding:5px 9px;font-size:.7rem;" onclick="openPaySalaryModal('${s.id}');closeModal('modal-staff-detail');"><i class="fa-solid fa-money-bill-wave"></i> Pay Salary</button></div>
@@ -8146,7 +8315,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         function initNpaFilters(){
             const y=document.getElementById('npa-year-filter'), pr=document.getElementById('npa-product-filter'), ag=document.getElementById('npa-agent-filter'); if(!y||!pr||!ag)return;
             const cur=y.value||'ALL', years=[...new Set([...Array.from({length:21},(_,i)=>new Date().getFullYear()-10+i),...(state.loans||[]).map(l=>l.disbursalDate?new Date(l.disbursalDate).getFullYear():null).filter(Boolean)])].sort((a,b)=>b-a); y.innerHTML='<option value="ALL">All Years</option>'+years.map(v=>`<option value="${v}">${v}</option>`).join(''); if(cur==='NONE' || years.includes(Number(cur))) y.value=cur;
-            const cp=pr.value||'ALL'; pr.innerHTML='<option value="NONE">Select Product</option><option value="ALL">All Products</option>'+Object.keys(state.products||{}).map(k=>`<option value="${k}">${state.products[k].name}</option>`).join(''); if(cp && (cp==='NONE'||cp==='ALL'||state.products[cp]))pr.value=cp;
+            const cp=pr.value||'ALL'; pr.innerHTML='<option value="NONE">Select Product</option><option value="ALL">All Products</option>'+Object.keys(state.products||{}).map(k=>`<option value="${k}">${mfEscText(state.products[k].name)}</option>`).join(''); if(cp && (cp==='NONE'||cp==='ALL'||state.products[cp]))pr.value=cp;
             const ca=ag.value||'ALL'; const agents=[...new Set((state.loans||[]).map(l=>l.collectorName||'').filter(Boolean))].sort(); ag.innerHTML='<option value="NONE">Select Collection Agent</option><option value="ALL">All Collection Agents</option>'+agents.map(v=>`<option value="${financeEsc(v)}">${financeEsc(v)}</option>`).join(''); if(ca==='NONE' || agents.includes(ca))ag.value=ca;
         }
         let npaFiltersApplied=false;
@@ -8308,10 +8477,10 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     return `<div class="mf-passbook-loan-row mf-recovery-loan-row">
                         <div class="mf-passbook-loan-main" style="flex:1;min-width:220px;">
                             <div class="mf-passbook-loan-title"><span class="mf-loan-type-badge">${mfLoanTypeLabel(loan)}</span><span>${financeEsc(loan.id)}</span><span style="color:#cbd5e1;">${financeEsc(prod.name||loan.product||'-')}</span>${statusBadge}</div>
-                            <div class="mf-passbook-loan-meta">${relation} · Disbursal ${formatToIndianDate(loan.disbursalDate)} · ₹${Number(prod.amount||0).toLocaleString('en-IN')} · Paid ${paidCount}/${prod.tenure} · ₹${paidAmt.toLocaleString('en-IN')} · Status ${financeEsc(status)}${view.overdueDays>0?` · ${view.overdueDays} days overdue`:''}${penaltyText}</div>
+                            <div class="mf-passbook-loan-meta">${relation} · Disbursal ${formatToIndianDate(loan.disbursalDate)} · ₹${Number(prod.amount||0).toLocaleString('en-IN')} · Paid ${paidCount}/${prod.tenure} · ₹${paidAmt.toLocaleString('en-IN')} · Status ${financeEsc(status)}${view.overdueDays>0?` · ${view.overdueDays} days overdue`:''}${penaltyText}${mfOrphanLoanNeedsLink(loan)?' · <span style="color:#fbbf24;font-weight:800;">Product missing — link a product</span>':''}</div>
                             ${partialText}
                         </div>
-                        <div class="recovery-result-actions mf-recovery-group-actions">${recoveryActionButton(loan,view)}<button type="button" class="btn-edit-sm" onclick="openLoanFromProduct('${recoverySafeId(loan.id)}')"><i class="fa-solid fa-file-invoice-dollar"></i> Statement</button></div>
+                        <div class="recovery-result-actions mf-recovery-group-actions">${mfOrphanLoanNeedsLink(loan)?`<button type="button" class="btn-edit-sm" onclick="openLinkProductModal('${recoverySafeId(loan.id)}')" title="Re-link a product so the balance and EMI can be recalculated"><i class="fa-solid fa-link"></i> Link product</button>`:''}${recoveryActionButton(loan,view)}<button type="button" class="btn-edit-sm" onclick="openLoanFromProduct('${recoverySafeId(loan.id)}')"><i class="fa-solid fa-file-invoice-dollar"></i> Statement</button></div>
                     </div>`;
                 }).join('');
                 wrap.innerHTML=`<button type="button" class="mf-passbook-customer-head" onclick="toggleRecoveryCustomerGroup('${recoverySafeId(bodyId)}','${recoverySafeId(arrowId)}')">
@@ -9168,7 +9337,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         function populateLoanCollectorSelect(){
             const sel=document.getElementById('fc-collector'); if(!sel)return;
             const current=sel.value||''; const agents=getCollectionAgents();
-            sel.innerHTML='<option value="">Unassigned</option>'+agents.map(s=>`<option value="${s.id}">${s.name} · ${s.role}</option>`).join('');
+            sel.innerHTML='<option value="">Unassigned</option>'+agents.map(s=>`<option value="${s.id}">${mfEscText(s.name)} · ${mfEscText(s.role)}</option>`).join('');
             if([...sel.options].some(o=>o.value===current)) sel.value=current;
         }
 
@@ -9178,7 +9347,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const options=[];
             Object.keys(state.products).forEach(k => {
                 const p = state.products[k];
-                options.push(`<option value="${k}">${p.name} (EMI: ₹${p.emi} · ${p.tenure} EMIs)</option>`);
+                options.push(`<option value="${k}">${mfEscText(p.name)} (EMI: ₹${p.emi} · ${p.tenure} EMIs)</option>`);
             });
             sel.innerHTML = options.join('');
         }
@@ -9323,6 +9492,72 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             // The persistence/cloud/security pipeline is unchanged; only the immediate
             // post-delete render is scoped to the currently visible loan view.
             persist({renderScope:'loan-delete'});
+        }
+
+        // ================== ORPHAN LOAN → PRODUCT LINK REPAIR ==================
+        // A legacy backup can contain a loan whose product record no longer exists. Restore keeps
+        // that loan with a warning instead of refusing the file, so the product can be chosen again
+        // here. Balance, EMI schedule, status and risk are all derived from the product record,
+        // therefore linking a product immediately recalculates the loan and resumes cloud sync.
+        function mfOrphanLoanNeedsLink(loan){
+            if(!loan || typeof loan!=='object') return false;
+            const key=String(loan.product||'').trim();
+            return !key || !Object.prototype.hasOwnProperty.call(state.products||{},key) || !state.products[key];
+        }
+        function mfLinkProductOptionsHtml(){
+            const products=state.products||{};
+            const codes=Object.keys(products).filter(code=>products[code] && typeof products[code]==='object');
+            if(!codes.length) return '<option value="">No product records exist. Create a product first.</option>';
+            codes.sort((a,b)=>String(products[a]?.name||a).localeCompare(String(products[b]?.name||b))||String(a).localeCompare(String(b)));
+            return '<option value="">Select a product…</option>'+codes.map(code=>{
+                const p=products[code]||{};
+                const label=[p.name||code,'₹'+Number(p.amount||0).toLocaleString('en-IN'),(Number(p.tenure)||0)+' EMIs','EMI ₹'+Number(p.emi||0).toLocaleString('en-IN')].join(' · ');
+                return '<option value="'+mfEscText(code)+'">'+mfEscText(label)+'</option>';
+            }).join('');
+        }
+        function openLinkProductModal(loanId){
+            const loan=(state.loans||[]).find(l=>String(l?.id)===String(loanId));
+            if(!loan){ alert('This loan account is no longer in the loaded data. Refresh the list and try again.'); return; }
+            document.getElementById('mf-link-product-loan').value=String(loan.id);
+            document.getElementById('mf-link-product-heading').innerHTML='<i class="fa-solid fa-link" style="color:#60a5fa;"></i> Link product — '+mfEscText(loan.id||'-');
+            document.getElementById('mf-link-product-meta').innerHTML='<b>'+mfEscText(loan.name||'Customer')+'</b> · '+mfEscText(loan.id||'-')+'<br>Disbursal '+mfEscText(String(loan.disbursalDate||'').slice(0,10)||'-')+' · Payments '+((loan.payments||[]).length)+(mfOrphanLoanNeedsLink(loan)?' · current product "'+mfEscText(loan.product||'—')+'" is missing':' · product link is present');
+            const select=document.getElementById('mf-link-product-code');
+            select.innerHTML=mfLinkProductOptionsHtml();
+            document.getElementById('modal-link-product').classList.add('active');
+            try{ select.focus(); }catch(e){}
+        }
+        function closeLinkProductModal(){ const modal=document.getElementById('modal-link-product'); if(modal) modal.classList.remove('active'); }
+        function mfRelinkLoanProduct(){
+            const loanId=String(document.getElementById('mf-link-product-loan')?.value||'');
+            const code=String(document.getElementById('mf-link-product-code')?.value||'');
+            const loan=(state.loans||[]).find(l=>String(l?.id)===loanId);
+            if(!loan){ alert('This loan account is no longer in the loaded data. Nothing was changed.'); closeLinkProductModal(); return; }
+            if(!code || !(state.products||{})[code]){ alert('Select a product to link. Nothing was changed.'); return; }
+            const product=state.products[code];
+            const payments=(loan.payments||[]).length;
+            if(payments>Number(product.tenure||0) && !confirm('This loan already has '+payments+' recorded payment(s), but the selected product has only '+Number(product.tenure||0)+' EMI(s).\n\nLink it anyway? The loan audit will flag the schedule difference so it can be corrected.')) return;
+            const beforePending=Number(getLoanPending(loan)||0);
+            loan.product=code;
+            persist();
+            closeLinkProductModal();
+            try{ if(document.getElementById('modal-loan-audit')?.classList.contains('active')) runLoanIntegrityAudit(false); }catch(e){}
+            try{ if(document.getElementById('modal-phasec-portfolio')?.classList.contains('active')) refreshPhaseCPortfolio(); }catch(e){}
+            try{
+                // Keep the Loan Summary list and the Recovery Intelligence repair queue current
+                // after a repair, without closing the modal the operator is working in.
+                const ms=window.__mfLoanSummaryModalState;
+                if(ms && document.getElementById('mf-loan-summary-modal')){
+                    if(ms.kind==='ORPHAN') ms.loans=ms.loans.filter(x=>String(x.id)!==String(loan.id));
+                    ms.cachedQuery=null; ms.cachedFiltered=null; renderLoanSummaryModalRows();
+                }
+                if(typeof renderPhaseBOrphanLoans==='function') renderPhaseBOrphanLoans();
+            }catch(e){}
+            // Bulk repair: continue with the next orphan loan instead of going back to the
+            // audit row for every record. Only the product choice stays manual.
+            const remaining=(state.loans||[]).filter(mfOrphanLoanNeedsLink)
+                .sort((a,b)=>String(a.disbursalDate||'').localeCompare(String(b.disbursalDate||''))||String(a.id).localeCompare(String(b.id)));
+            alert('Product linked: '+String(product.name||code)+'\nLoan '+String(loan.id)+' · pending ₹'+Number(getLoanPending(loan)||0).toLocaleString('en-IN')+' (was ₹'+beforePending.toLocaleString('en-IN')+')\nEMI schedule, status and reports now use this product.'+(remaining.length?'\n\n'+remaining.length+' more loan'+(remaining.length===1?'':'s')+' still need'+(remaining.length===1?'s':'')+' a product. The next one is open.':''));
+            if(remaining.length) openLinkProductModal(remaining[0].id);
         }
 
         // PRE-CLOSURE / FORECLOSURE INTEREST
@@ -9909,7 +10144,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     <div class="client-card" style="margin-bottom:10px;">
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
                             <div style="min-width:0;">
-                                <b style="font-size:0.95rem; color:#60a5fa;">${p.name}</b>
+                                <b style="font-size:0.95rem; color:#60a5fa;">${mfEscText(p.name)}</b>
                                 <div style="font-size:0.75rem; color:#94a3b8; margin-top:2px;">
                                     Amount: ₹${p.amount.toLocaleString('en-IN')} | File: ₹${p.fileCharge} | Tenure: ${p.tenure} EMIs · ${mfProductFrequencyLabel(p)}
                                 </div>
@@ -10016,7 +10251,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             if (!loan) return;
             const due = getDuePenalties(loan);
             document.getElementById('due-penalties-list-body').innerHTML = `
-                <div style="font-size:0.82rem; color:#94a3b8; margin-bottom:10px;"><b style="color:#fff;">${loan.name}</b> has <b style="color:#fbbf24;">${due.length}</b> penalty amount${due.length>1?'s':''} applied but not yet received:</div>
+                <div style="font-size:0.82rem; color:#94a3b8; margin-bottom:10px;"><b style="color:#fff;">${mfEscText(loan.name)}</b> has <b style="color:#fbbf24;">${due.length}</b> penalty amount${due.length>1?'s':''} applied but not yet received:</div>
                 ${due.map(d => {
                     const realIdx = loan.duePenalties.indexOf(d);
                     return `<div style="display:flex; justify-content:space-between; align-items:center; padding:9px 10px; background:rgba(245,158,11,0.06); border:1px solid rgba(245,158,11,0.2); border-radius:8px; margin-bottom:6px; font-size:0.82rem; gap:8px; flex-wrap:wrap;">
@@ -10345,12 +10580,12 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const rows = pay.parts.map((pt, i) => `
                 <div style="display:flex; justify-content:space-between; align-items:center; padding:9px 10px; background:rgba(255,255,255,0.04); border-radius:8px; margin-bottom:6px; font-size:0.85rem;">
                     <span style="color:#94a3b8;"><b style="color:#fff;">#${i + 1}</b> · ${formatToIndianDate(pt.date)}</span>
-                    <span style="color:#64748b; font-size:0.75rem;">${pt.mode || 'Cash'}</span>
+                    <span style="color:#64748b; font-size:0.75rem;">${mfEscText(pt.mode || 'Cash')}</span>
                     <b style="color:#34d399;">₹${Number(pt.amount).toLocaleString('en-IN')}</b>
                 </div>
             `).join('');
             document.getElementById('payment-parts-body').innerHTML = `
-                <div style="font-size:0.82rem; color:#94a3b8; margin-bottom:10px;">Installment <b style="color:#fff;">#${idx + 1}</b> for <b style="color:#fff;">${loan.name}</b> was collected in <b style="color:#60a5fa;">${pay.parts.length} parts</b>:</div>
+                <div style="font-size:0.82rem; color:#94a3b8; margin-bottom:10px;">Installment <b style="color:#fff;">#${idx + 1}</b> for <b style="color:#fff;">${mfEscText(loan.name)}</b> was collected in <b style="color:#60a5fa;">${pay.parts.length} parts</b>:</div>
                 ${rows}
                 <div style="display:flex; justify-content:space-between; padding:10px; margin-top:6px; border-top:1px dashed rgba(255,255,255,0.12); font-size:0.9rem;">
                     <b style="color:#fff;">Total Collected</b>
@@ -11358,7 +11593,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 <div class="statement-box" style="background:var(--bg-card); padding:14px; border-radius:14px; border:1px solid var(--border-subtle); margin-bottom:12px;">
                     <div class="statement-internal-company-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:10px; margin-bottom:10px;">
                         <div>
-                            <h5 style="margin:0; font-weight:800; color:#fff;">${state.bizName}</h5>
+                            <h5 style="margin:0; font-weight:800; color:#fff;">${mfEscText(state.bizName)}</h5>
                             <small style="color:#94a3b8;">Loan Statement & Amortization Schedule</small>
                             <div style="margin-top:5px;"><span class="mf-loan-type-badge">${mfLoanTypeLabel(l)}</span>${mfIsMainLoan(l)?` <span style="font-size:.64rem;color:#34d399;margin-left:4px;font-weight:800;">MAIN ACCOUNT · Top-up / Renewal control account</span>`:` <span style="font-size:.64rem;color:#94a3b8;margin-left:4px;">Linked to Main Loan ${financeEsc(mfResolveMainLoanId(l))} · independent loan account</span>`}</div>
                         </div>
@@ -11369,7 +11604,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     <div style="display:grid; grid-template-columns: repeat(2, 1fr); gap:8px; font-size:0.8rem;">
                         <div><span style="color:#94a3b8;">Customer:</span> <b style="color:#fff;">${financeEsc(l.name)}</b></div>
                         <div style="text-align:right;"><span style="color:#94a3b8;">Customer Mobile(s):</span> <b style="color:#fff;">${financeEsc(mfContactText(l.phone,l.phone2))}</b></div>
-                        <div><span style="color:#94a3b8;">Plan:</span> <b style="color:#60a5fa;">${p.name}</b></div>
+                        <div><span style="color:#94a3b8;">Plan:</span> <b style="color:#60a5fa;">${mfEscText(p.name)}</b></div>
                         <div style="text-align:right;"><span style="color:#94a3b8;">Disbursal Date:</span> <b style="color:#fff;">${formatToIndianDate(l.disbursalDate)}</b></div>
                         <div><span style="color:#94a3b8;">Loan Amount:</span> <b style="color:#fff;">₹${p.amount.toLocaleString('en-IN')}</b></div>
                         <div style="text-align:right;"><span style="color:#94a3b8;">Disbursal Mode:</span> <b style="color:#34d399;">${financeEsc(mfDisbursalModeLabel(l.disbursalMode,l.disbursalPaymentMeta))}</b></div>
@@ -11378,7 +11613,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                         <div><span style="color:#94a3b8;">Tenure:</span> ${p.tenure} EMIs (₹${p.emi})</div>
                         <div style="text-align:right;"><span style="color:#94a3b8;">Outstanding Balance (Principal + Interest due):</span> <b style="color:${pending<=0?'#34d399':'#f87171'}; font-size:1rem;">₹${pending.toLocaleString('en-IN')}</b></div>
                     </div>
-                    ${l.guarantorName ? `<div style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08); font-size:0.8rem;"><span style="color:#94a3b8;">Guarantor:</span> <b style="color:#fff;">${l.guarantorName}</b>${mfGuarantorContactText(l) ? ` · <b style="color:#fff;">${financeEsc(mfGuarantorContactText(l))}</b>` : ""}</div>` : ""}
+                    ${l.guarantorName ? `<div style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08); font-size:0.8rem;"><span style="color:#94a3b8;">Guarantor:</span> <b style="color:#fff;">${mfEscText(l.guarantorName)}</b>${mfGuarantorContactText(l) ? ` · <b style="color:#fff;">${financeEsc(mfGuarantorContactText(l))}</b>` : ""}</div>` : ""}
                 </div>
                 ${mfCustomerLoans(l.customerKey,l).length>1 ? `<div class="statement-box no-print" style="padding:12px;border-radius:12px;margin-bottom:12px;"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;"><b style="color:#fff;font-size:.84rem;"><i class="fa-solid fa-clock-rotate-left" style="color:#60a5fa;"></i> Customer Loan History</b><button class="btn-edit-sm" onclick="openCustomerHistoryModal()">Open Consolidated History</button></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">${mfCustomerLoans(l.customerKey,l).map(x=>`<span class="mf-loan-type-badge">${financeEsc(x.id)} · ${mfLoanTypeLabel(x)} · ${mfLoanStatusLabel(x)}</span>`).join('')}</div></div>` : ''}
 
@@ -11486,7 +11721,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 <div class="statement-box" style="background:var(--bg-card); padding:14px; border-radius:14px; border:1px solid var(--border-subtle); margin-bottom:12px;">
                     <div class="loan-card-internal-company-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:10px; margin-bottom:10px;">
                         <div>
-                            <h5 style="margin:0; font-weight:800; color:#fff;">${state.bizName}</h5>
+                            <h5 style="margin:0; font-weight:800; color:#fff;">${mfEscText(state.bizName)}</h5>
                             <small style="color:#94a3b8;">EMI / Repayment Schedule (Loan Card)</small>
                         </div>
                         <div style="text-align:right;">
@@ -11496,7 +11731,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     <div style="display:grid; grid-template-columns: repeat(2, 1fr); gap:8px; font-size:0.8rem;">
                         <div><span style="color:#94a3b8;">Customer:</span> <b style="color:#fff;">${financeEsc(l.name)}</b></div>
                         <div style="text-align:right;"><span style="color:#94a3b8;">Customer Mobile(s):</span> <b style="color:#fff;">${financeEsc(mfContactText(l.phone,l.phone2))}</b></div>
-                        <div><span style="color:#94a3b8;">Plan:</span> <b style="color:#60a5fa;">${p.name}</b></div>
+                        <div><span style="color:#94a3b8;">Plan:</span> <b style="color:#60a5fa;">${mfEscText(p.name)}</b></div>
                         <div style="text-align:right;"><span style="color:#94a3b8;">Disbursal Date:</span> <b style="color:#fff;">${formatToIndianDate(l.disbursalDate)}</b></div>
                         <div><span style="color:#94a3b8;">Disbursal Mode:</span> <b style="color:#34d399;">${financeEsc(mfDisbursalModeLabel(l.disbursalMode,l.disbursalPaymentMeta))}</b></div>
                         <div><span style="color:#94a3b8;">Loan Amount:</span> <b style="color:#fff;">₹${p.amount.toLocaleString('en-IN')}</b></div>
@@ -11504,7 +11739,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                         <div><span style="color:#94a3b8;">Tenure:</span> ${p.tenure} EMIs (₹${p.emi} each)</div>
                         <div style="text-align:right;"><span style="color:#94a3b8;">Schedule Prepared On:</span> <b style="color:#fff;">${formatToIndianDate(mfIsoToday())}</b></div>
                     </div>
-                    ${l.guarantorName ? `<div style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08); font-size:0.8rem;"><span style="color:#94a3b8;">Guarantor:</span> <b style="color:#fff;">${l.guarantorName}</b>${mfGuarantorContactText(l) ? ` · <b style="color:#fff;">${financeEsc(mfGuarantorContactText(l))}</b>` : ''}</div>` : ''}
+                    ${l.guarantorName ? `<div style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08); font-size:0.8rem;"><span style="color:#94a3b8;">Guarantor:</span> <b style="color:#fff;">${mfEscText(l.guarantorName)}</b>${mfGuarantorContactText(l) ? ` · <b style="color:#fff;">${financeEsc(mfGuarantorContactText(l))}</b>` : ''}</div>` : ''}
                 </div>
 
                 <!-- Schedule Table -->
@@ -11625,7 +11860,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 typeLabel.innerHTML = `<i class="fa-solid fa-bolt text-purple me-1"></i> NOC Certificate: Pre-Closure / Foreclosure`;
                 docArea.innerHTML = `
                     <div class="noc-internal-company-header" style="text-align: center; border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 16px;">
-                        <h3 style="margin:0; font-weight:900; text-transform:uppercase; letter-spacing:1px;">${state.bizName}</h3>
+                        <h3 style="margin:0; font-weight:900; text-transform:uppercase; letter-spacing:1px;">${mfEscText(state.bizName)}</h3>
                         <p style="margin:2px 0 0 0; font-size:0.8rem; color:#475569;">Microfinance & Lending Solutions</p>
                         <h4 style="margin:12px 0 0 0; text-decoration:underline; font-weight:800;">LOAN FORECLOSURE & NO DUES CERTIFICATE</h4>
                     </div>
@@ -11653,8 +11888,8 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                             <tr><td style="border:none; padding:4px 0;"><b>Pre-Closure Interest:</b></td><td style="border:none; padding:4px 0;">${Number(l.foreclosureData.preClosureDays||0)} day(s) × ₹${Number(l.foreclosureData.preClosureMonthlyInterest||0).toLocaleString('en-IN',{maximumFractionDigits:2})} ÷ 30 = ₹${Number(l.foreclosureData.preClosureInterest||0).toLocaleString('en-IN',{maximumFractionDigits:2})}</td></tr>
                             <tr><td style="border:none; padding:4px 0;"><b>Foreclosure Fee:</b></td><td style="border:none; padding:4px 0;">₹${Number(l.foreclosureData.feeAmount||0).toLocaleString('en-IN')}</td></tr>
                             ${Number(l.foreclosureData.gstAmount||0)>0 ? `<tr><td style="border:none; padding:4px 0;"><b>GST on Foreclosure Fee${Number(l.foreclosureData.gstPct||0)>0 ? ` (${Number(l.foreclosureData.gstPct).toLocaleString('en-IN',{maximumFractionDigits:4})}%)` : ''}:</b></td><td style="border:none; padding:4px 0;">₹${Number(l.foreclosureData.gstAmount||0).toLocaleString('en-IN')}</td></tr>` : ''}
-                            <tr><td style="border:none; padding:4px 0;"><b>Final Settlement Amount:</b></td><td style="border:none; padding:4px 0;">₹${Number(l.foreclosureData.settlementAmount||0).toLocaleString('en-IN')} (${l.foreclosureData.mode})</td></tr>
-                            ${l.guarantorName ? `<tr><td style="border:none; padding:4px 0;"><b>Guarantor:</b></td><td style="border:none; padding:4px 0;">${l.guarantorName}${mfGuarantorContactText(l) ? ' (' + financeEsc(mfGuarantorContactText(l)) + ')' : ''}</td></tr>` : ''}
+                            <tr><td style="border:none; padding:4px 0;"><b>Final Settlement Amount:</b></td><td style="border:none; padding:4px 0;">₹${Number(l.foreclosureData.settlementAmount||0).toLocaleString('en-IN')} (${mfEscText(l.foreclosureData.mode)})</td></tr>
+                            ${l.guarantorName ? `<tr><td style="border:none; padding:4px 0;"><b>Guarantor:</b></td><td style="border:none; padding:4px 0;">${mfEscText(l.guarantorName)}${mfGuarantorContactText(l) ? ' (' + financeEsc(mfGuarantorContactText(l)) + ')' : ''}</td></tr>` : ''}
                         </table>
                     </div>
 
@@ -11672,7 +11907,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                             <small>Borrower Signature</small>
                         </div>
                         <div style="text-align:right;">
-                            <b>For ${state.bizName}</b><br><br><br>
+                            <b>For ${mfEscText(state.bizName)}</b><br><br><br>
                             <div style="border-top:1px solid #000; width:180px; margin-left:auto; margin-bottom:4px;"></div>
                             <small>Authorized Signatory & Seal</small>
                         </div>
@@ -11682,7 +11917,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 const pm=l.postMaturitySettlement;
                 typeLabel.innerHTML = `<i class="fa-solid fa-file-signature" style="color:#fbbf24;margin-right:4px;"></i> NOC Certificate: Post-Maturity Settlement`;
                 docArea.innerHTML = `
-                    <div class="noc-internal-company-header" style="text-align:center;border-bottom:2px solid #000;padding-bottom:12px;margin-bottom:16px;"><h3 style="margin:0;font-weight:900;text-transform:uppercase;letter-spacing:1px;">${state.bizName}</h3><p style="margin:2px 0 0;font-size:.8rem;color:#475569;">Microfinance & Lending Solutions</p><h4 style="margin:12px 0 0;text-decoration:underline;font-weight:800;">NO DUES & POST-MATURITY SETTLEMENT CERTIFICATE</h4></div>
+                    <div class="noc-internal-company-header" style="text-align:center;border-bottom:2px solid #000;padding-bottom:12px;margin-bottom:16px;"><h3 style="margin:0;font-weight:900;text-transform:uppercase;letter-spacing:1px;">${mfEscText(state.bizName)}</h3><p style="margin:2px 0 0;font-size:.8rem;color:#475569;">Microfinance & Lending Solutions</p><h4 style="margin:12px 0 0;text-decoration:underline;font-weight:800;">NO DUES & POST-MATURITY SETTLEMENT CERTIFICATE</h4></div>
                     <div style="display:flex;justify-content:space-between;margin-bottom:14px;font-size:.85rem;"><div><b>Certificate No:</b> NOC-PMS/${new Date().getFullYear()}/${l.id.replace('L-','')}</div><div><b>Date:</b> ${todayStr}</div></div>
                     <p style="margin-bottom:12px;"><b>TO WHOMSOEVER IT MAY CONCERN</b></p>
                     <p style="margin-bottom:12px;text-align:justify;">This is to certify that <b>${financeEsc(l.name)}</b>, residing at <b>${financeEsc(l.address || 'Registered Address')}</b> (Contact(s): <b>${financeEsc(mfContactText(l.phone,l.phone2))}</b>), had availed a financial credit facility under Loan Account <b>${l.id}</b> and the account remained outstanding beyond its stipulated contractual maturity.</p>
@@ -11690,13 +11925,13 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     ${preEmiInterest>0 ? `<p style="margin-bottom:12px;text-align:justify;"><b>Pre-EMI Interest Disclosure:</b> ₹${preEmiInterest.toLocaleString('en-IN',{maximumFractionDigits:2})} was calculated on the agreed proportionate 30-day basis and was attached to EMI #1 as an add-on; it was collected only with that first EMI and is included in the payment-mode record of EMI #1.</p>` : ''}
                     <p style="margin-bottom:12px;text-align:justify;">We hereby state that, after the contractual maturity date, the borrower and the company recorded a <b>post-maturity final settlement</b> based on the outstanding contractual dues and the applicable post-maturity recovery charge for the overdue period. The contractual pending amount was ₹${Number(pm.contractualPending||0).toLocaleString('en-IN')} and the applicable post-maturity recovery interest was ₹${Number(pm.recoveryInterest||0).toLocaleString('en-IN')}; accordingly, the calculated settlement was ₹${Number(pm.contractualPending||0).toLocaleString('en-IN')} + ₹${Number(pm.recoveryInterest||0).toLocaleString('en-IN')} = ₹${Number(pm.calculatedSettlement||0).toLocaleString('en-IN')}. Against this calculated amount, ₹${Number(pm.actualReceived||0).toLocaleString('en-IN')} was actually received and ₹${Number(pm.waiverAmount||0).toLocaleString('en-IN')} was waived/adjusted as a settlement concession.</p>
                     <p style="margin-bottom:20px;text-align:justify;">Upon receipt of the above actual settlement amount, the loan account stands <b>FULLY SETTLED / NO DUES</b>. Subject to the accuracy of the records stated herein, no further monetary amount is outstanding under this loan account as of the settlement date.</p>
-                    <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:40px;padding-top:20px;"><div><div style="border-top:1px solid #000;width:140px;margin-bottom:4px"></div><small>Borrower Signature</small></div><div style="text-align:right"><b>For ${state.bizName}</b><br><br><br><div style="border-top:1px solid #000;width:180px;margin-left:auto;margin-bottom:4px"></div><small>Authorized Signatory & Seal</small></div></div>`;
+                    <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:40px;padding-top:20px;"><div><div style="border-top:1px solid #000;width:140px;margin-bottom:4px"></div><small>Borrower Signature</small></div><div style="text-align:right"><b>For ${mfEscText(state.bizName)}</b><br><br><br><div style="border-top:1px solid #000;width:180px;margin-left:auto;margin-bottom:4px"></div><small>Authorized Signatory & Seal</small></div></div>`;
             } else {
                 // FORMAT 1: TIMELY MATURITY NOC
                 typeLabel.innerHTML = `<i class="fa-solid fa-circle-check text-success me-1"></i> NOC Certificate: Timely Maturity Closure`;
                 docArea.innerHTML = `
                     <div class="noc-internal-company-header" style="text-align: center; border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 16px;">
-                        <h3 style="margin:0; font-weight:900; text-transform:uppercase; letter-spacing:1px;">${state.bizName}</h3>
+                        <h3 style="margin:0; font-weight:900; text-transform:uppercase; letter-spacing:1px;">${mfEscText(state.bizName)}</h3>
                         <p style="margin:2px 0 0 0; font-size:0.8rem; color:#475569;">Microfinance & Lending Solutions</p>
                         <h4 style="margin:12px 0 0 0; text-decoration:underline; font-weight:800;">NO OBJECTION & LOAN CLOSURE CERTIFICATE</h4>
                     </div>
@@ -11721,7 +11956,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                             <tr><td style="border:none; padding:4px 0;"><b>Total EMIs Serviced:</b></td><td style="border:none; padding:4px 0;">${p.tenure} Installments</td></tr>
                             <tr><td style="border:none; padding:4px 0;"><b>Pre-EMI Interest:</b></td><td style="border:none; padding:4px 0;">₹${preEmiInterest.toLocaleString('en-IN',{maximumFractionDigits:2})}</td></tr>
                             <tr><td style="border:none; padding:4px 0;"><b>Total Amount Paid:</b></td><td style="border:none; padding:4px 0;">₹${paidGross.toLocaleString('en-IN')}</td></tr>
-                            ${l.guarantorName ? `<tr><td style="border:none; padding:4px 0;"><b>Guarantor:</b></td><td style="border:none; padding:4px 0;">${l.guarantorName}${mfGuarantorContactText(l) ? ' (' + financeEsc(mfGuarantorContactText(l)) + ')' : ''}</td></tr>` : ''}
+                            ${l.guarantorName ? `<tr><td style="border:none; padding:4px 0;"><b>Guarantor:</b></td><td style="border:none; padding:4px 0;">${mfEscText(l.guarantorName)}${mfGuarantorContactText(l) ? ' (' + financeEsc(mfGuarantorContactText(l)) + ')' : ''}</td></tr>` : ''}
                         </table>
                     </div>
 
@@ -11740,7 +11975,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                             <small>Borrower Signature</small>
                         </div>
                         <div style="text-align:right;">
-                            <b>For ${state.bizName}</b><br><br><br>
+                            <b>For ${mfEscText(state.bizName)}</b><br><br><br>
                             <div style="border-top:1px solid #000; width:180px; margin-left:auto; margin-bottom:4px;"></div>
                             <small>Authorized Signatory & Seal</small>
                         </div>
@@ -11768,7 +12003,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const total = Array.isArray(state.loans) ? state.loans.length : 0;
             // One-pass summary aggregation avoids repeatedly filtering the entire portfolio per product.
             // Top-level and product-level counts share the same status rules.
-            let totalDisb = 0, active = 0, closed = 0, preClosed = 0, settled = 0, foreclosed = 0;
+            let totalDisb = 0, active = 0, closed = 0, preClosed = 0, settled = 0, foreclosed = 0, orphans = 0;
             const productStats = Object.create(null);
             Object.keys(state.products || {}).forEach(code => { productStats[code] = { total: 0, disbursed: 0, active: 0, closed: 0, foreclosed: 0 }; });
             for (const l of (Array.isArray(state.loans) ? state.loans : [])) {
@@ -11784,6 +12019,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 if (isSettled) settled++;
                 if (isForeclosed) foreclosed++;
                 if (isForeclosed && hasPreClosureDetails) preClosed++;
+                if (mfOrphanLoanNeedsLink(l)) orphans++;
                 if (productStats[l.product]) {
                     const ps = productStats[l.product]; ps.total++; ps.disbursed += amount;
                     if (!isForeclosed && !isSettled && pending > 0) ps.active++;
@@ -11797,6 +12033,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     <div class="kpi-card mf-summary-kpi"><span class="kpi-label">Total Disbursed</span><strong class="kpi-val" style="color:#34d399;">₹${totalDisb.toLocaleString('en-IN')}</strong><small>Gross product principal</small></div>
                     <div class="kpi-card mf-summary-kpi"><span class="kpi-label">Active / Closed</span><div class="mf-summary-split"><button type="button" aria-label="View active loans" onclick="openLoanSummaryModal('STATUS','','ACTIVE')"><b style="color:#fbbf24;">${active.toLocaleString('en-IN')}</b><small>Active</small></button><button type="button" aria-label="View closed loans" onclick="openLoanSummaryModal('STATUS','','CLOSED')"><b style="color:#cbd5e1;">${closed.toLocaleString('en-IN')}</b><small>Closed</small></button></div></div>
                     <button type="button" class="kpi-card mf-summary-kpi" onclick="openLoanSummaryModal('STATUS','','PRECLOSED')"><span class="kpi-label">Pre-Closed</span><strong class="kpi-val" style="color:#38bdf8;">${preClosed.toLocaleString('en-IN')}</strong><small>View pre-closure records <i class="fa-solid fa-arrow-up-right-from-square"></i></small></button>
+                    ${orphans?`<button type="button" class="kpi-card mf-summary-kpi" onclick="openLoanSummaryModal('ORPHAN','','')"><span class="kpi-label">Product missing</span><strong class="kpi-val" style="color:#fbbf24;">${orphans.toLocaleString('en-IN')}</strong><small>Link a product to repair <i class="fa-solid fa-arrow-up-right-from-square"></i></small></button>`:''}
                     <button type="button" class="kpi-card mf-summary-kpi" onclick="openLoanSummaryModal('STATUS','','SETTLED')"><span class="kpi-label">Settled</span><strong class="kpi-val" style="color:#34d399;">${settled.toLocaleString('en-IN')}</strong><small>View settlement records <i class="fa-solid fa-arrow-up-right-from-square"></i></small></button>
                     <button type="button" class="kpi-card mf-summary-kpi" onclick="openLoanSummaryModal('STATUS','','FORECLOSED')"><span class="kpi-label">Foreclosed</span><strong class="kpi-val" style="color:#c084fc;">${foreclosed.toLocaleString('en-IN')}</strong><small>View foreclosed accounts <i class="fa-solid fa-arrow-up-right-from-square"></i></small></button>
                 </div>
@@ -11827,7 +12064,9 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
 
         function openLoanSummaryModal(kind, productCode, statusCode) {
             const all=Array.isArray(state.loans)?state.loans:[];
+            const orphanOnly=kind==='ORPHAN';
             const loans=all.filter(l=>{
+                if(orphanOnly) return mfOrphanLoanNeedsLink(l);
                 if(productCode && l.product!==productCode) return false;
                 if(statusCode==='ACTIVE') return !l.foreclosed && !l.postMaturitySettlement && getLoanPending(l)>0;
                 if(statusCode==='CLOSED') return !l.foreclosed && !l.postMaturitySettlement && getLoanPending(l)<=0;
@@ -11838,10 +12077,10 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             });
             const productName=productCode ? (state.products[productCode]?.name||productCode) : '';
             const statusName=statusCode==='ACTIVE'?'Active':statusCode==='CLOSED'?'Closed':statusCode==='PRECLOSED'?'Pre-Closed':statusCode==='SETTLED'?'Settled':statusCode==='FORECLOSED'?'Foreclosed':'';
-            const title=[productName,statusName,kind==='ALL'?'All Loan Accounts':''].filter(Boolean).join(' · ')||'Loan Accounts';
+            const title=[orphanOnly?'Product missing':productName,statusName,kind==='ALL'?'All Loan Accounts':''].filter(Boolean).join(' · ')||'Loan Accounts';
             closeLoanSummaryModal();
             const esc=financeEsc;
-            window.__mfLoanSummaryModalState={loans:loans,page:0,pageSize:100,statusCode:statusCode||'',cachedQuery:null,cachedFiltered:null,searchTimer:0};
+            window.__mfLoanSummaryModalState={kind:kind||'',loans:loans,page:0,pageSize:100,statusCode:statusCode||'',cachedQuery:null,cachedFiltered:null,searchTimer:0};
             const overlay=document.createElement('div'); overlay.id='mf-loan-summary-modal'; overlay.className='mf-loan-modal-overlay';
             overlay.innerHTML=`<section class="mf-loan-modal" role="dialog" aria-modal="true" aria-label="${esc(title)}">
                 <header class="mf-loan-modal-head"><div><b>${esc(title)}</b><small id="mf-loan-modal-count">${loans.length.toLocaleString('en-IN')} matching loan account${loans.length===1?'':'s'}</small></div><button type="button" class="mf-loan-modal-close" aria-label="Close" onclick="closeLoanSummaryModal()"><i class="fa-solid fa-xmark"></i></button></header>
@@ -11892,7 +12131,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 const preClosed=!!l.foreclosed&&!!l.foreclosureData&&((Number(l.foreclosureData.preClosureInterest)||0)>0||(Number(l.foreclosureData.preClosureDays)||0)>0||!!l.foreclosureData.preClosureFromDate);
                 const displaySt=ms.statusCode==='PRECLOSED'&&preClosed?'PRECLOSED':st;
                 const safeId=String(l.id||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-                return `<tr><td>${esc(l.id||'—')}</td><td>${esc(l.name||'—')}</td><td>${esc([l.phone,l.phone2].filter(Boolean).join(' / ')||'—')}</td><td>${esc(p.name||l.product||'—')}</td><td><span class="mf-loan-status-pill ${displaySt.toLowerCase()}">${displaySt==='PRECLOSED'?'Pre-Closed':displaySt==='SETTLED'?'Settled':displaySt==='FORECLOSED'?'Foreclosed':displaySt==='ACTIVE'?'Active':'Closed'}</span></td><td>₹${Number(p.amount||0).toLocaleString('en-IN')}</td><td><button type="button" class="mf-loan-open-btn" onclick="openLoanSummaryAccount('${safeId}')">Open</button></td></tr>`;
+                return `<tr><td>${esc(l.id||'—')}</td><td>${esc(l.name||'—')}</td><td>${esc([l.phone,l.phone2].filter(Boolean).join(' / ')||'—')}</td><td>${esc(p.name||l.product||'—')}</td><td><span class="mf-loan-status-pill ${displaySt.toLowerCase()}">${displaySt==='PRECLOSED'?'Pre-Closed':displaySt==='SETTLED'?'Settled':displaySt==='FORECLOSED'?'Foreclosed':displaySt==='ACTIVE'?'Active':'Closed'}</span></td><td>₹${Number(p.amount||0).toLocaleString('en-IN')}</td><td><button type="button" class="mf-loan-open-btn" onclick="openLoanSummaryAccount('${safeId}')">Open</button>${mfOrphanLoanNeedsLink(l)?` <button type="button" class="mf-loan-open-btn secondary" onclick="openLinkProductModal('${safeId}')">Link product</button>`:''}</td></tr>`;
             }).join('');
             const empty=document.getElementById('mf-loan-modal-empty'); if(empty) empty.hidden=filtered.length!==0;
             const count=document.getElementById('mf-loan-modal-count'); if(count) count.textContent=`${filtered.length.toLocaleString('en-IN')} matching loan account${filtered.length===1?'':'s'}`;
@@ -11913,10 +12152,20 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         }
         function openLoanSummaryAccount(id){const loan=(state.loans||[]).find(l=>String(l.id)===String(id));if(!loan)return;closeLoanSummaryModal();openLoanMasterLoan(id);}
 
+        // Loan Master product filter sentinel: lists loans whose product record is missing, so the
+        // orphan loans can be found (and repaired) from one filter instead of one-by-one.
+        const MF_LOAN_MASTER_ORPHANS='__PRODUCT_MISSING__';
         function refreshLoanMasterProductFilter() {
             const sel=document.getElementById('loan-master-product'); if(!sel) return;
-            const cur=sel.value; sel.innerHTML='<option value="NONE">Select Product</option><option value="ALL">All Products</option>' + Object.keys(state.products).map(code=>`<option value="${code}">${state.products[code].name}</option>`).join('');
-            if (Object.keys(state.products).includes(cur)) sel.value=cur;
+            const cur=sel.value, orphans=(state.loans||[]).filter(mfOrphanLoanNeedsLink).length;
+            sel.innerHTML='<option value="NONE">Select Product</option><option value="ALL">All Products</option>'
+                +(orphans?'<option value="'+MF_LOAN_MASTER_ORPHANS+'">Product missing ('+orphans+')</option>':'')
+                +Object.keys(state.products).map(code=>`<option value="${code}">${mfEscText(state.products[code].name)}</option>`).join('');
+            // Keep the current selection across re-renders, including All Products / Product missing.
+            if(cur==='NONE' || cur==='ALL' || (cur===MF_LOAN_MASTER_ORPHANS && orphans) || Object.keys(state.products).includes(cur)) sel.value=cur;
+            // The last orphan was just linked: the option is gone, so fall back to all products
+            // instead of leaving the operator on an empty "select a filter" prompt.
+            else if(cur===MF_LOAN_MASTER_ORPHANS) sel.value='ALL';
         }
 
         function resetLoanMasterFilters() {
@@ -11950,13 +12199,17 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             }
             tbody.innerHTML='<tr><td colspan="12" style="padding:20px;text-align:center;color:#94a3b8;">Loading scalable loan records…</td></tr>';
             try{
-                const result=mfScaleReady?await mfScaleLoanMasterPageData({query:q,product,loanType,status,period,page:mfScaleLoanMasterPage,pageSize:MF_SCALE.pageSize}):null;
-                const filtered=result?result.rows:state.loans.filter(loan=>{const prod=state.products[loan.product]||{};const st=mfLoanOperationalStatus(loan);const hay=mfScaleLoanSearchText(loan).toLowerCase();return(!q||hay.includes(q.toLowerCase()))&&(product==='ALL'||product==='NONE'||loan.product===product)&&mfLoanMasterTypeMatches(loan,loanType)&&(status==='NONE'||status==='ALL'||st===status)&&mfLoanMasterDateMatches(loan,period);}).slice(mfScaleLoanMasterPage*MF_SCALE.pageSize,(mfScaleLoanMasterPage+1)*MF_SCALE.pageSize);
+                // The scalable index cannot answer "product missing", so that one filter always
+                // reads the authoritative state.loans collection instead.
+                const orphanOnly=product===MF_LOAN_MASTER_ORPHANS;
+                const orphanCount=orphanOnly?(state.loans||[]).filter(mfOrphanLoanNeedsLink).length:0;
+                const result=(mfScaleReady && !orphanOnly)?await mfScaleLoanMasterPageData({query:q,product,loanType,status,period,page:mfScaleLoanMasterPage,pageSize:MF_SCALE.pageSize}):null;
+                const filtered=result?result.rows:state.loans.filter(loan=>{const prod=state.products[loan.product]||{};const st=mfLoanOperationalStatus(loan);const hay=mfScaleLoanSearchText(loan).toLowerCase();return(!q||hay.includes(q.toLowerCase()))&&(orphanOnly?mfOrphanLoanNeedsLink(loan):(product==='ALL'||product==='NONE'||loan.product===product))&&mfLoanMasterTypeMatches(loan,loanType)&&(status==='NONE'||status==='ALL'||st===status)&&mfLoanMasterDateMatches(loan,period);}).slice(mfScaleLoanMasterPage*MF_SCALE.pageSize,(mfScaleLoanMasterPage+1)*MF_SCALE.pageSize);
                 // Normalize the scalable result boundary. Filtered pages intentionally return
                 // total=null, while older mirrors can briefly return an undefined total during
                 // bootstrap. Never let a presentation counter throw a TypeError.
-                const total=(result && Number.isFinite(Number(result.total)))?Number(result.total):null;
-                const hasNext=result?!!result.hasNext:(mfScaleLoanMasterPage+1)*MF_SCALE.pageSize<state.loans.length;
+                const total=(result && Number.isFinite(Number(result.total)))?Number(result.total):(orphanOnly?orphanCount:null);
+                const hasNext=result?!!result.hasNext:(mfScaleLoanMasterPage+1)*MF_SCALE.pageSize<(orphanOnly?orphanCount:state.loans.length);
                 const count=document.getElementById('loan-master-result-count');
                 if(count){
                     if(total!==null) count.innerText=`Showing ${total?mfScaleLoanMasterPage*MF_SCALE.pageSize+1:0}-${Math.min((mfScaleLoanMasterPage+1)*MF_SCALE.pageSize,total)} of ${total.toLocaleString('en-IN')} matching / ${state.loans.length.toLocaleString('en-IN')} total loan accounts`;
@@ -11973,7 +12226,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     const realizedProfit=Number(loan._scaleRealizedProfit)|| ((Number(prod.fileCharge)||0)+(loan.payments||[]).reduce((s,p)=>s+(Number(p.interest)||0)+(Number(p.penalty)||0),0)+(loan.foreclosed?(loan.foreclosureData?.feeAmount||0):0));
                     const pending=Number.isFinite(Number(loan._scalePending))?Number(loan._scalePending):getLoanPending(loan);
                     const st=mfLoanOperationalStatus(loan); const badge=st==='FORECLOSED'?'<span class="badge-foreclosed">FORECLOSED</span>':st==='SETTLED'?'<span class="badge-paid">SETTLED</span>':st==='CLOSED'?'<span class="badge-paid">CLOSED</span>':st==='OVERDUE'?'<span class="badge-overdue">OVERDUE</span>':st==='DUE'?'<span class="badge-pending">DUE TODAY</span>':'<span class="badge-pending">ACTIVE</span>';
-                    tbody.innerHTML+=`<tr onclick="openLoanMasterLoan('${recoverySafeId(loan.id)}')" style="cursor:pointer;" title="Open loan statement"><td><b style="color:#60a5fa;">${financeEsc(loan.id)}</b></td><td><b style="color:#fff;">${financeEsc(loan.name)}</b></td><td>${financeEsc(loan.phone||'-')}${loan.phone2?`<br><span style="font-size:.62rem;color:#60a5fa;">${financeEsc(loan.phone2)}</span>`:''}</td><td><span class="mf-loan-type-badge">${mfLoanTypeLabel(loan)}</span></td><td>${financeEsc(prod.name)}</td><td>${formatToIndianDate(loan.disbursalDate)}</td><td>₹${Number(prod.amount||0).toLocaleString('en-IN')}</td><td style="color:#34d399;font-weight:700;">₹${Number(prod.emi||0).toLocaleString('en-IN')}</td><td style="color:#34d399;font-weight:700;">₹${paidPrincipal.toLocaleString('en-IN')}</td><td style="color:#fbbf24;font-weight:700;">₹${realizedProfit.toLocaleString('en-IN')}</td><td style="color:${pending<=0?'#34d399':'#f87171'};font-weight:700;">₹${pending.toLocaleString('en-IN')}</td><td>${badge}</td></tr>`;
+                    tbody.innerHTML+=`<tr onclick="openLoanMasterLoan('${recoverySafeId(loan.id)}')" style="cursor:pointer;" title="Open loan statement"><td><b style="color:#60a5fa;">${financeEsc(loan.id)}</b></td><td><b style="color:#fff;">${financeEsc(loan.name)}</b></td><td>${financeEsc(loan.phone||'-')}${loan.phone2?`<br><span style="font-size:.62rem;color:#60a5fa;">${financeEsc(loan.phone2)}</span>`:''}</td><td><span class="mf-loan-type-badge">${mfLoanTypeLabel(loan)}</span></td><td>${financeEsc(prod.name)}${mfOrphanLoanNeedsLink(loan)?'<br><span style="font-size:.6rem;color:#fbbf24;font-weight:800;">Product missing</span>':''}</td><td>${formatToIndianDate(loan.disbursalDate)}</td><td>₹${Number(prod.amount||0).toLocaleString('en-IN')}</td><td style="color:#34d399;font-weight:700;">₹${Number(prod.emi||0).toLocaleString('en-IN')}</td><td style="color:#34d399;font-weight:700;">₹${paidPrincipal.toLocaleString('en-IN')}</td><td style="color:#fbbf24;font-weight:700;">₹${realizedProfit.toLocaleString('en-IN')}</td><td style="color:${pending<=0?'#34d399':'#f87171'};font-weight:700;">₹${pending.toLocaleString('en-IN')}</td><td>${badge}${mfOrphanLoanNeedsLink(loan)?`<div style="margin-top:4px;"><button type="button" class="btn-edit-sm" onclick="event.stopPropagation();openLinkProductModal('${recoverySafeId(loan.id)}')" title="Re-link a product so the balance and EMI can be recalculated"><i class="fa-solid fa-link"></i> Link product</button></div>`:''}</td></tr>`;
                 });
             }catch(e){
                 // The scalable index is an optimization, never the source of truth. If an
@@ -11984,7 +12237,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     const legacy=state.loans.filter(loan=>{
                         const prod=state.products[loan.product]||{}; const st=mfLoanOperationalStatus(loan);
                         const hay=mfScaleLoanSearchText(loan).toLowerCase();
-                        return(!q||hay.includes(q.toLowerCase()))&&(product==='ALL'||product==='NONE'||loan.product===product)&&mfLoanMasterTypeMatches(loan,loanType)&&(status==='NONE'||status==='ALL'||st===status)&&mfLoanMasterDateMatches(loan,period);
+                        return(!q||hay.includes(q.toLowerCase()))&&(product===MF_LOAN_MASTER_ORPHANS?mfOrphanLoanNeedsLink(loan):(product==='ALL'||product==='NONE'||loan.product===product))&&mfLoanMasterTypeMatches(loan,loanType)&&(status==='NONE'||status==='ALL'||st===status)&&mfLoanMasterDateMatches(loan,period);
                     });
                     const start=mfScaleLoanMasterPage*MF_SCALE.pageSize, pageRows=legacy.slice(start,start+MF_SCALE.pageSize);
                     const count=document.getElementById('loan-master-result-count');
@@ -11999,7 +12252,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                         const realizedProfit=(Number(prod.fileCharge)||0)+(loan.payments||[]).reduce((s,p)=>s+(Number(p.interest)||0)+(Number(p.penalty)||0),0)+(loan.foreclosed?(loan.foreclosureData?.feeAmount||0):0);
                         const pending=Math.max(0,Number(getLoanPending(loan))||0); const st=mfLoanOperationalStatus(loan);
                         const badge=st==='FORECLOSED'?'<span class="badge-foreclosed">FORECLOSED</span>':st==='SETTLED'?'<span class="badge-paid">SETTLED</span>':st==='CLOSED'?'<span class="badge-paid">CLOSED</span>':st==='OVERDUE'?'<span class="badge-overdue">OVERDUE</span>':st==='DUE'?'<span class="badge-pending">DUE TODAY</span>':'<span class="badge-pending">ACTIVE</span>';
-                        return `<tr onclick="openLoanMasterLoan('${recoverySafeId(loan.id)}')" style="cursor:pointer;" title="Open loan statement"><td><b style="color:#60a5fa;">${financeEsc(loan.id)}</b></td><td><b style="color:#fff;">${financeEsc(loan.name)}</b></td><td>${financeEsc(loan.phone||'-')}${loan.phone2?`<br><span style="font-size:.62rem;color:#60a5fa;">${financeEsc(loan.phone2)}</span>`:''}</td><td><span class="mf-loan-type-badge">${mfLoanTypeLabel(loan)}</span></td><td>${financeEsc(prod.name)}</td><td>${formatToIndianDate(loan.disbursalDate)}</td><td>₹${Number(prod.amount||0).toLocaleString('en-IN')}</td><td style="color:#34d399;font-weight:700;">₹${Number(prod.emi||0).toLocaleString('en-IN')}</td><td style="color:#34d399;font-weight:700;">₹${paidPrincipal.toLocaleString('en-IN')}</td><td style="color:#fbbf24;font-weight:700;">₹${realizedProfit.toLocaleString('en-IN')}</td><td style="color:${pending<=0?'#34d399':'#f87171'};font-weight:700;">₹${pending.toLocaleString('en-IN')}</td><td>${badge}</td></tr>`;
+                        return `<tr onclick="openLoanMasterLoan('${recoverySafeId(loan.id)}')" style="cursor:pointer;" title="Open loan statement"><td><b style="color:#60a5fa;">${financeEsc(loan.id)}</b></td><td><b style="color:#fff;">${financeEsc(loan.name)}</b></td><td>${financeEsc(loan.phone||'-')}${loan.phone2?`<br><span style="font-size:.62rem;color:#60a5fa;">${financeEsc(loan.phone2)}</span>`:''}</td><td><span class="mf-loan-type-badge">${mfLoanTypeLabel(loan)}</span></td><td>${financeEsc(prod.name)}${mfOrphanLoanNeedsLink(loan)?'<br><span style="font-size:.6rem;color:#fbbf24;font-weight:800;">Product missing</span>':''}</td><td>${formatToIndianDate(loan.disbursalDate)}</td><td>₹${Number(prod.amount||0).toLocaleString('en-IN')}</td><td style="color:#34d399;font-weight:700;">₹${Number(prod.emi||0).toLocaleString('en-IN')}</td><td style="color:#34d399;font-weight:700;">₹${paidPrincipal.toLocaleString('en-IN')}</td><td style="color:#fbbf24;font-weight:700;">₹${realizedProfit.toLocaleString('en-IN')}</td><td style="color:${pending<=0?'#34d399':'#f87171'};font-weight:700;">₹${pending.toLocaleString('en-IN')}</td><td>${badge}${mfOrphanLoanNeedsLink(loan)?`<div style="margin-top:4px;"><button type="button" class="btn-edit-sm" onclick="event.stopPropagation();openLinkProductModal('${recoverySafeId(loan.id)}')" title="Re-link a product so the balance and EMI can be recalculated"><i class="fa-solid fa-link"></i> Link product</button></div>`:''}</td></tr>`;
                     }).join('');
                 }catch(fallbackError){
                     console.error('Loan Master fallback failed:',fallbackError);
@@ -12171,13 +12424,13 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 else throw new Error('Google Drive authorization needs a one-time manual reconnect.');
             }
             let headers=Object.assign({'Authorization':'Bearer '+googleAccessToken},options.headers||{});
-            let r=await fetch('https://www.googleapis.com/drive/v3/'+path,Object.assign({},options,{headers}));
+            let r=await mfFetchRetry('https://www.googleapis.com/drive/v3/'+path,Object.assign({},options,{headers}));
             if(r.status===401){
                 clearPersistedGoogleAccessToken();
                 if(interactive) await getGoogleToken(true);
                 else throw new Error('Google Drive authorization expired; one manual reconnect is required.');
                 headers=Object.assign({'Authorization':'Bearer '+googleAccessToken},options.headers||{});
-                r=await fetch('https://www.googleapis.com/drive/v3/'+path,Object.assign({},options,{headers}));
+                r=await mfFetchRetry('https://www.googleapis.com/drive/v3/'+path,Object.assign({},options,{headers}));
             }
             if(!r.ok){
                 const body=await r.json().catch(()=>null);
@@ -12231,6 +12484,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         async function saveCloudPinNow(){
             const pin=(document.getElementById('cloud-encryption-pin')?.value||'').trim();
             if(!pin) return alert('Type the Cloud Encryption PIN first.');
+            if(pin.length<6) return alert('The Cloud Encryption PIN must be at least 6 characters. Nothing was saved. A longer PIN makes the encrypted Drive backup much harder to guess.');
             mfCloudPinMemory=pin;
             const cb=document.getElementById('cloud-pin-remember'); if(cb) cb.checked=true;
             // Persist an encrypted wrapper on this device/browser even when App Lock is not used.
@@ -12268,6 +12522,24 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const cb=document.getElementById('cloud-pin-remember'); if(cb) cb.checked=false;
             updateSecureCloudStatus('🔒 Cloud Encryption PIN reset. Google Drive is locked until a new PIN is activated and Google Drive is explicitly reconnected. Existing Drive backups remain encrypted with the previous PIN.',true);
             if(hadPin) mfLocalAudit('CLOUD_PIN_RESET','Google Drive local readiness was cleared; Google authorization was not revoked.');
+            mfRefreshDriveBackupUi();
+        }
+        async function disconnectGoogleDrive(){
+            const connected=mfGoogleDriveIsConfigured() || !!googleAccessToken;
+            if(!connected) return alert('Google Drive is not connected on this device.');
+            if(!confirm('Disconnect Google Drive on this device?\n\nThis revokes this app\'s Google authorization and removes the saved connection. Encrypted backup files already in your Drive are NOT deleted.')) return;
+            const token=String(googleAccessToken||'');
+            if(token){
+                try{
+                    await fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(token),{method:'POST'});
+                }catch(e){ console.warn('Google token revoke request failed',e); }
+            }
+            try{ localStorage.removeItem('MF_DRIVE_AUTO_BACKUP_PENDING'); }catch(e){}
+            mfClearGoogleClientConfiguration();
+            mfRefreshDriveBackupUi();
+            updateSecureCloudStatus('🔒 Google Drive disconnected on this device and the authorization was revoked. Backup files already in Drive were not deleted.',true);
+            mfLocalAudit('GOOGLE_DRIVE_DISCONNECT','Google authorization revoked on this device; Drive backup files were not deleted.');
+            alert('Google Drive disconnected. This app can no longer read or create Drive backup files until you connect again. Existing backup files remain in your Drive.');
         }
         async function onCloudPinRememberChange(){
             const cb=document.getElementById('cloud-pin-remember');
@@ -12377,7 +12649,22 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const list=await driveApi('files?q='+q+'&spaces=drive&fields=files(id,name,modifiedTime,size)&pageSize=10',{},interactive);
             return {folder,files:(await list.json()).files||[]};
         }
+        // Only idempotent GET reads are retried (rate limit / server error), and auth
+        // errors are never retried because they need a real reconnect. Uploads are never
+        // retried: a repeated create/update could leave duplicate backup files in Drive.
+        async function mfFetchRetry(url,options){
+            const method=String((options&&options.method)||'GET').toUpperCase();
+            let r=await fetch(url,options);
+            if(method!=='GET') return r;
+            if(r.status===429 || r.status>=500){
+                await new Promise(res=>setTimeout(res,600));
+                r=await fetch(url,options);
+            }
+            return r;
+        }
         async function mfDriveUploadRequest(url,options,background){
+            // No retry for uploads — a partial/uncertain upload stays a reported failure
+            // so the user can retry deliberately instead of getting duplicate files.
             const response=await fetch(url,options);
             if(response.status===401){
                 clearPersistedGoogleAccessToken();
@@ -12387,7 +12674,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             return response;
         }
         async function syncNowToGoogleDrive(background=false){
-            if(background || cloudSyncBusy) return false; cloudSyncBusy=true;
+            if(cloudSyncBusy) return false; cloudSyncBusy=true;
             let currentDatabaseUploaded=false;
             let recoveryPointUploaded=false;
             let currentDatabaseAt=null;
@@ -12409,7 +12696,13 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     alert('Connect Google Drive once before creating a backup. No backup was created.');
                     return false;
                 }
-                await mfEnsureGoogleAccessForUser();
+                if(background){
+                    // A timer must never open Google UI. Reuse the encrypted device-local
+                    // authorization only; an expired one is reported as pending.
+                    if(!(await getGoogleTokenSilently())) throw new Error('Saved Google authorization expired. Press Connect Google Drive once to resume automatic backup.');
+                }else{
+                    await mfEnsureGoogleAccessForUser();
+                }
                 if(!googleAccessToken) throw new Error('Google Drive authorization is not available.');
                 backupStage='preparing encrypted database';
                 const {folder,files}=await driveListCurrent(!background);
@@ -12594,7 +12887,8 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 const session=mfDriveRestoreSession();
                 const {files}=await driveListCurrent(true);
                 if(!files.length) return alert('No encrypted cloud database backup found in Google Drive.');
-                if(!confirm('Restore the latest encrypted Google Drive database? Your current device data will first be preserved in local version history.')) return;
+                const whenTxt=formatDriveRestorePointTime(files[0]), sizeTxt=Number(files[0].size)>0?(Number(files[0].size)/1048576).toFixed(2)+' MB':'';
+                if(!confirm('Restore the latest encrypted Google Drive database?\n\nBackup: '+whenTxt+(sizeTxt?' · '+sizeTxt:'')+'\n\nYour current device data will first be preserved in local version history.')) return;
                 const r=await driveApi('files/'+encodeURIComponent(files[0].id)+'?alt=media');const parsed=await parseCloudBackup(await r.json());
                 await mfCommitDriveRestore(parsed,session,'Latest Google Drive backup');
                 closeModal('modal-cloud');setTab('feed');
@@ -12866,7 +13160,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const box=document.getElementById('mf-loan-audit-results');
             if(box){
                 if(!issues.length) box.innerHTML=`<div style="padding:22px;text-align:center;border:1px solid rgba(52,211,153,.2);background:rgba(52,211,153,.05);border-radius:10px;color:#34d399;font-weight:800;"><i class="fa-solid fa-circle-check" style="font-size:1.4rem;display:block;margin-bottom:6px;"></i>No integrity issues detected in ${loans.length} loan account(s).</div>`;
-                else box.innerHTML=issues.map(x=>`<div class="mf-audit-row ${x.severity}"><span class="mf-audit-pill ${x.severity}">${x.severity.toUpperCase()}</span><b style="color:#fff;">${financeEsc(x.loanId)}</b><div><div style="color:#fff;font-weight:750;">${financeEsc(x.message)}</div>${x.detail?`<div style="color:#94a3b8;margin-top:2px;">${financeEsc(x.detail)}</div>`:''}</div><span style="color:#64748b;font-size:.58rem;">${financeEsc(x.customer)}</span></div>`).join('');
+                else box.innerHTML=issues.map(x=>`<div class="mf-audit-row ${x.severity}"><span class="mf-audit-pill ${x.severity}">${x.severity.toUpperCase()}</span><b style="color:#fff;">${financeEsc(x.loanId)}</b><div><div style="color:#fff;font-weight:750;">${financeEsc(x.message)}</div>${x.detail?`<div style="color:#94a3b8;margin-top:2px;">${financeEsc(x.detail)}</div>`:''}${/missing product/i.test(x.message)?`<button type="button" class="pc-inline-action" onclick="openLinkProductModal('${mfJsAttr(x.loanId)}')"><i class="fa-solid fa-link"></i> Link product</button>`:''}</div><span style="color:#64748b;font-size:.58rem;">${financeEsc(x.customer)}</span></div>`).join('');
             }
             window.__mfLastAudit={at:new Date().toISOString(),issues,counts:{loans:loans.length,critical,warning,info,checkedPayments,checkedParts,checkedPenalties,checkedClosures}};
             if(showAlert) alert(critical||warning?`Audit complete: ${critical} critical issue(s), ${warning} warning(s).`:`Audit complete: no integrity issues detected.`);
@@ -13125,6 +13419,18 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const today=mfPhaseBToday(),open=state.ptps.filter(p=>['OPEN','DUE'].includes(mfPhaseBStatus(p))).length,due=state.ptps.filter(p=>mfPhaseBStatus(p)==='DUE').length,broken=state.ptps.filter(p=>mfPhaseBStatus(p)==='BROKEN').length,fu=state.recoveryFollowUps.filter(f=>String(f.status||'OPEN')==='OPEN'&&String(f.dueDate||'')<=today).length,customers=mfPhaseBCustomerKeys().length;[['mf-phaseb-kpi-open',open],['mf-phaseb-kpi-due',due],['mf-phaseb-kpi-broken',broken],['mf-phaseb-kpi-follow',fu],['mf-phaseb-kpi-customers',customers]].forEach(([id,v])=>{const e=document.getElementById(id);if(e)e.textContent=String(v);});
         }
         function renderPhaseB(){mfPhaseBEnsureState();renderPhaseBKPIs();renderPhaseBPTPList();renderPhaseBFollowUps();renderPhaseBCustomerDirectory();}
+        // Recovery Intelligence repair queue: loans restored without their product record cannot
+        // be calculated at all, so they are listed here too (same "Link product" action as the
+        // loan card, Loan Master and Loan Audit) instead of only inside those other views.
+        function renderPhaseBOrphanLoans(){
+            const card=document.getElementById('mf-phaseb-orphan-card'), box=document.getElementById('mf-phaseb-orphan-list'), count=document.getElementById('mf-phaseb-orphan-count');
+            if(!card||!box) return;
+            const rows=(state.loans||[]).filter(mfOrphanLoanNeedsLink).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''))||String(a.id).localeCompare(String(b.id)));
+            card.style.display=rows.length?'':'none';
+            if(!rows.length){ box.innerHTML=''; if(count) count.textContent=''; return; }
+            if(count) count.textContent=rows.length+' loan account'+(rows.length===1?' needs':' need')+' a product before a balance can be calculated';
+            box.innerHTML=rows.map(l=>`<div class="mf-phaseb-row"><div class="mf-phaseb-row-main"><div><div class="mf-phaseb-name">${financeEsc(l.name||'Customer')}</div><div class="mf-phaseb-meta">${financeEsc(l.id||'-')} · product ${financeEsc(l.product||'—')} missing · disbursed ${financeEsc(formatToIndianDate(l.disbursalDate))}</div></div><div class="mf-phaseb-value">EMI <b>—</b></div><div class="mf-phaseb-value">Pending <b>—</b></div><div class="mf-phaseb-value">${financeEsc(mfLoanTypeLabel(l))}</div><div class="mf-phaseb-actions"><button type="button" class="mf-phaseb-mini" onclick="openLinkProductModal('${recoverySafeId(l.id)}')"><i class="fa-solid fa-link"></i> Link product</button></div></div></div>`).join('');
+        }
         // ================= END PHASE B: RECOVERY INTELLIGENCE =================
 
         // ================= PHASE A: FOUNDATION / INTEGRITY CONTROL MAP =================
@@ -13298,26 +13604,82 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             document.body.appendChild(a);a.click();a.remove();
         }
 
+        // Rev25 data-safety: validate a manual backup before it can replace anything, and
+        // keep a Version History snapshot of the CURRENT database before the swap.
+        function mfValidateRestoreState(candidate){
+            // Optional sections (borrowings/staff/expenses/companyExpenses) are already coerced by
+            // normalizeRecoveredState(); only refuse structure that would corrupt balances, duplicate
+            // IDs or make records ambiguous. A loan whose product is missing is NOT refused: every
+            // calculation already treats that loan as having no balance until a product is re-linked,
+            // so the record is kept and repaired instead of silently dropping a legacy backup.
+            const fail=msg=>({problems:[msg],warnings:[]});
+            if(!backupLooksValid(candidate)) return fail('The file does not contain a valid loans list and products table.');
+            if(Array.isArray(candidate.products)) return fail('The products table is not a valid object.');
+            const problems=[], warnings=[], seen=new Set();
+            candidate.loans.forEach((l,idx)=>{
+                if(!l || typeof l!=='object' || Array.isArray(l)){ problems.push('Loan entry #'+(idx+1)+' is not a valid record.'); return; }
+                const id=String(l.id||'').trim();
+                const label='Loan '+(id||('#'+(idx+1)));
+                if(!id) problems.push('Loan entry #'+(idx+1)+' has no Loan ID.');
+                else if(seen.has(id)) problems.push('Duplicate Loan ID "'+id+'".');
+                else seen.add(id);
+                const productKey=String(l.product||'').trim();
+                if(!productKey) warnings.push(label+' has no linked product.');
+                else if(!Object.prototype.hasOwnProperty.call(candidate.products,productKey) || !candidate.products[productKey])
+                    warnings.push(label+' references missing product "'+productKey+'".');
+                if(l.payments!=null && !Array.isArray(l.payments)) problems.push(label+' has an invalid payments list.');
+                if(l.pendingParts!=null && !Array.isArray(l.pendingParts)) problems.push(label+' has an invalid partial-payments list.');
+            });
+            return {problems,warnings};
+        }
         function handleRestoreFile(event){
-            const file=event.target.files[0]; if(!file)return;
+            const input=event&&event.target;
+            const file=input&&input.files&&input.files[0]; if(!file)return;
+            if(!mfDbReady){ alert('The local database is still opening. Wait a moment and try again. Nothing was restored.'); try{input.value='';}catch(e){} return; }
+            // Guard against an accidental huge file freezing this tab before it is read.
+            if(Number(file.size)>25*1024*1024){ alert('This backup file is larger than 25 MB and was not read. Nothing was restored.'); try{input.value='';}catch(e){} return; }
             const reader=new FileReader();
             reader.onload=async function(e){
                 try{
-                    const raw=JSON.parse(e.target.result); const parsed=raw.state||raw;
-                    if(parsed.loans&&parsed.products){
-                        if(confirm('Restore this backup?')){
-                            state=parsed; mfScaleReinstallStateProxy(); mfScaleSetFullDirty(); normalizeOperationalPeriods(); normalizeBorrowingCosts();
-                            await idbPutSnapshot();
-                            mfV2ArmBaseline(); mfV2MarkDirty();
-                            if(mfFirestoreDb && mfFirebaseSyncCode && mfFirebaseUser){
-                                await mfV2PublishVerifiedDriveBaseline('manual-json-restore');
-                            }else scheduleFirebasePush();
-                            renderAll(); alert('Database restored successfully into IndexedDB.'); closeModal('modal-cloud'); setTab('feed');
-                        }
-                    }else alert('Invalid backup file format!');
-                }catch(err){alert('Error: '+err.message);}
-                event.target.value='';
-            }; reader.readAsText(file);
+                    let raw;
+                    try{ raw=JSON.parse(String((e&&e.target&&e.target.result)||'')); }
+                    catch(parseError){ alert('This file is not valid JSON. Nothing was restored.'); return; }
+                    const parsed=(raw&&typeof raw==='object'&&raw.state&&typeof raw.state==='object')?raw.state:raw;
+                    const check=mfValidateRestoreState(parsed);
+                    if(check.problems.length){
+                        alert('This backup was NOT restored because it is incomplete or corrupt:\n\n• '+check.problems.slice(0,8).join('\n• ')+(check.problems.length>8?'\n• …and '+(check.problems.length-8)+' more.':'')+'\n\nYour current data is unchanged.');
+                        return;
+                    }
+                    const normalized=normalizeRecoveredState(parsed);
+                    const loanCount=normalized.loans.length, productCount=Object.keys(normalized.products).length;
+                    const willPublish=!!(mfFirestoreDb && mfFirebaseSyncCode && mfFirebaseUser);
+                    const warningText=check.warnings.length
+                        ? '⚠ Needs repair after restoring\n\n• '+check.warnings.slice(0,6).join('\n• ')+(check.warnings.length>6?'\n• …and '+(check.warnings.length-6)+' more.':'')+'\n\nThese loans are restored unchanged. Until a product is re-linked their balance cannot be calculated and cloud sync stays paused for them. Use "Link product" on the loan card or in the Loan Audit to repair them — the next one opens automatically.\n\n'
+                        : '';
+                    const message=warningText+'Restore this backup?\n\nFile: '+file.name+'\nLoans: '+loanCount+'\nProducts: '+productCount+'\nBusiness name: '+(normalized.bizName||'—')+'\n\nA snapshot of your CURRENT data will be saved in Version History first.'+(willPublish?'\n\nYou are signed in to Secure Sync: this restored database will also REPLACE the current cloud copy.':'');
+                    if(!confirm(message)) return;
+                    let preRestoreSnapshot=false;
+                    try{
+                        const rec=await idbPutVersionedBackup('PRE_RESTORE · Manual JSON restore of '+file.name,true);
+                        preRestoreSnapshot=!!rec;
+                    }catch(snapshotError){ console.warn('Pre-restore Version History snapshot failed',snapshotError); }
+                    if(!preRestoreSnapshot && !confirm('A pre-restore Version History snapshot could not be saved. Restore anyway? The current data may not be recoverable from this device.')) return;
+                    state=normalized; mfScaleReinstallStateProxy(); mfScaleSetFullDirty(); normalizeOperationalPeriods(); normalizeBorrowingCosts();
+                    await idbPutSnapshot();
+                    mfV2ArmBaseline(); mfV2MarkDirty();
+                    let cloudNote='';
+                    if(willPublish){
+                        try{ await mfV2PublishVerifiedDriveBaseline('manual-json-restore'); }
+                        catch(cloudError){ console.warn('Restored locally but cloud publish failed',cloudError); cloudNote='\n\nThe local restore succeeded, but the cloud copy could not be updated: '+(cloudError&&cloudError.message||cloudError); }
+                    }else scheduleFirebasePush();
+                    renderAll();
+                    alert('Backup restored successfully.\n\nLoans: '+loanCount+' · Products: '+productCount+(check.warnings.length?'\n⚠ '+check.warnings.length+' loan'+(check.warnings.length===1?'':'s')+' restored without a linked product — re-link a product to repair the balance.':'')+(preRestoreSnapshot?'\nPrevious data saved in Version History.':'\nWarning: no pre-restore Version History snapshot was saved.')+cloudNote);
+                    closeModal('modal-cloud'); setTab('feed');
+                }catch(err){alert('Restore failed: '+((err&&err.message)||err));}
+                finally{ try{ input.value=''; }catch(ignore){} }
+            };
+            reader.onerror=function(){ alert('The selected file could not be read. Nothing was restored.'); try{ input.value=''; }catch(e){} };
+            reader.readAsText(file);
         }
 
         // ================= ANNUAL MANAGEMENT REPORTING ENGINE =================
@@ -14449,6 +14811,25 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
 
         function money(n) { return "₹" + (Number(n)||0).toLocaleString('en-IN',{maximumFractionDigits:2}); }
         function financeEsc(v) { return String(v ?? '-').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m])); }
+
+        // Rev25 security: escape any user-entered text before it is placed into HTML
+        // (innerHTML, print windows and document.write templates). Keeps empty values empty.
+        function mfEscText(value){
+            return String(value==null?'':value).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+        }
+        // Rev25 security: escape a value used inside an inline event-handler string literal.
+        // HTML entity escaping alone is NOT enough there, because the HTML parser decodes
+        // entities before JavaScript parses the handler.
+        function mfJsAttr(value){
+            return String(value==null?'':value)
+                .replace(/\\/g,'\\\\')
+                .replace(/'/g,'\\x27')
+                .replace(/"/g,'\\x22')
+                .replace(/&/g,'\\x26')
+                .replace(/</g,'\\x3C')
+                .replace(/>/g,'\\x3E')
+                .replace(/[\r\n\u2028\u2029]/g,' ');
+        }
 
         let financeCurrentType = 'net';
         let financeFilters = { from:'', to:'', month:'', year:'', basis:'calendar' };
