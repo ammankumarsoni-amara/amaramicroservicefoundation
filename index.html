@@ -1875,9 +1875,10 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     </div>
                 </div>
                 <div class="client-card" style="padding:8px 10px;margin-bottom:9px;background:rgba(255,255,255,.025);">
-                    <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;align-items:center;">
+                    <div style="display:grid;grid-template-columns:1fr 1fr auto auto;gap:6px;align-items:center;">
                         <select id="opex-staff-month-filter" onchange="renderStaffAndActivityViews()" style="padding:8px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid var(--border-subtle);color:#fff;font-weight:700;font-size:.76rem;"><option value="ALL">All Months</option></select>
                         <select id="opex-staff-year-filter" onchange="renderStaffAndActivityViews()" style="padding:8px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid var(--border-subtle);color:#fff;font-weight:700;font-size:.76rem;"><option value="ALL">All Years</option></select>
+                        <button type="button" class="btn-edit-sm" onclick="printAllSalarySlips()" style="padding:7px 9px;white-space:nowrap;background:#0f2f4d;color:#7dd3fc;" title="Print salary slips of the selected month for the staff shown in this view, one slip per page"><i class="fa-solid fa-file-invoice"></i> All Slips</button>
                         <button type="button" class="btn-edit-sm" onclick="resetStaffPayrollFilters()" style="padding:7px 9px;white-space:nowrap;"><i class="fa-solid fa-rotate-left"></i></button>
                     </div>
                     <div id="opex-staff-filter-summary" style="font-size:.66rem;color:#64748b;margin-top:6px;"></div>
@@ -2170,7 +2171,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 <span>Record Staff Salary Payment</span>
                 <i class="fa-solid fa-xmark" onclick="closeModal('modal-pay-salary')" style="cursor: pointer; color: #94a3b8;"></i>
             </div>
-            <form id="form-pay-salary" onsubmit="handlePaySalarySubmit(event)">
+            <form id="form-pay-salary" onsubmit="handlePaySalarySubmit(event)" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-dashlane-ignore="true">
                 <input type="hidden" id="ps-staff-id">
                 <input type="hidden" id="ps-payment-index" value="-1">
 
@@ -2181,7 +2182,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
 
                 <div class="form-group">
                     <label>Salary Paid (₹) *</label>
-                    <input type="number" id="ps-amount" step="any" required style="color:#34d399; font-weight:800; font-size:1.1rem;">
+                    <input type="number" id="ps-amount" step="any" min="0.01" required placeholder="0.00" autocomplete="off" inputmode="decimal" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-dashlane-ignore="true" style="color:#34d399; font-weight:800; font-size:1.1rem;">
                 </div>
 
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -2206,7 +2207,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
 
                 <div class="form-group">
                     <label>Payment Mode</label>
-                    <select id="ps-mode">
+                    <select id="ps-mode" autocomplete="off">
                         <option value="Cash">Cash</option><option value="UPI">UPI</option><option value="Bank Transfer">Bank Transfer (NEFT / RTGS / IMPS)</option><option value="Cheque">Cheque / Demand Draft</option><option value="Mixed">Mixed Payment (multiple components)</option>
                     </select>
                 </div>
@@ -2223,7 +2224,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 <span>Record Business Expense</span>
                 <i class="fa-solid fa-xmark" onclick="closeModal('modal-expense')" style="cursor: pointer; color: #94a3b8;"></i>
             </div>
-            <form id="form-expense" onsubmit="handleExpenseSubmit(event)">
+            <form id="form-expense" onsubmit="handleExpenseSubmit(event)" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-dashlane-ignore="true">
                 <input type="hidden" id="ex-mode-action" value="ADD">
                 <input type="hidden" id="ex-edit-index" value="-1">
                 <div class="form-group">
@@ -2255,11 +2256,11 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
                     <div class="form-group">
                         <label>Amount (₹) *</label>
-                        <input type="number" id="ex-amount" placeholder="250" step="any" required style="color:#f472b6; font-weight:800; font-size:1.05rem;">
+                        <input type="number" id="ex-amount" placeholder="0.00" step="any" min="0.01" required autocomplete="off" inputmode="decimal" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-dashlane-ignore="true" style="color:#f472b6; font-weight:800; font-size:1.05rem;">
                     </div>
                     <div class="form-group">
                         <label>Paid By Mode</label>
-                        <select id="ex-mode">
+                        <select id="ex-mode" autocomplete="off">
                             <option value="Cash">Cash</option><option value="UPI">UPI</option><option value="Bank Transfer">Bank Transfer (NEFT / RTGS / IMPS)</option><option value="Cheque / DD">Cheque / Demand Draft</option><option value="Mixed">Mixed Payment (multiple components)</option>
                         </select>
                     </div>
@@ -2267,7 +2268,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
 
                 <div class="form-group">
                     <label>Paid To / Person / Description</label>
-                    <input type="text" id="ex-desc" placeholder="e.g. Mukesh (Bike Petrol) / Office Tea Bill">
+                    <input type="text" id="ex-desc" placeholder="e.g. Mukesh (Bike Petrol) / Office Tea Bill" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-protonpass-ignore="true" data-dashlane-ignore="true">
                 </div>
 
                 <div class="form-group">
@@ -6644,7 +6645,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const regs=[c.registrationNo?`Reg. No.: ${financeEsc(c.registrationNo)}`:'',c.gstin?`GSTIN: ${financeEsc(c.gstin)}`:'',c.licenseNo?`Licence / Registration: ${financeEsc(c.licenseNo)}`:''].filter(Boolean);
             return `<header class="mf-print-company-header"><div class="mf-print-company-name">${name}</div>${c.tagline?`<div class="mf-print-company-tagline">${financeEsc(c.tagline)}</div>`:''}${lines.map((x,i)=>`<div class="mf-print-company-line ${i===0?'address-line':'city-line'}">${financeEsc(x)}</div>`).join('')}${contacts.length?`<div class="mf-print-company-line contact-line">${contacts.join(' &nbsp; | &nbsp; ')}</div>`:''}${regs.length?`<div class="mf-print-company-line reg-line">${regs.join(' &nbsp; | &nbsp; ')}</div>`:''}${extraTitle?`<div class="mf-print-doc-title">${financeEsc(extraTitle)}</div>`:''}</header>`;
         }
-        function mfPrintA4Shell(title,content,preopenedWindow=null,autoPrint=false){
+        function mfPrintA4Shell(title,content,preopenedWindow=null,autoPrint=false,extraCss=''){
             // A caller may synchronously reserve a print window from the initiating click.
             const w=preopenedWindow||window.open('','_blank');
             if(!w){alert('Please allow pop-ups to print the document.');return null;}
@@ -6691,6 +6692,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 .mf-print-page .loan-badge{background:#eef2ff!important;color:#1e40af!important;border:1px solid #93a7e8!important;padding:3px 8px;border-radius:7px;font-weight:800;}
                 .mf-print-page .finance-pill{background:#f1f5f9!important;color:#334155!important;border:1px solid #cbd5e1!important;}
                 @media print{body{width:auto;} .mf-print-page{max-width:none;} a{color:#111;text-decoration:none;} .upcoming-emi-table{font-size:8pt;} .priority-print-table{font-size:8pt;}}
+                ${extraCss||''}
             </style></head><body><main class="mf-print-page">${content}</main>${autoPrintScript}
 
 
@@ -7139,9 +7141,20 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             renderStaffAndActivityViews();
         }
 
+        // One rule for the payroll filter, the staff cards and the salary slip: the salary
+        // period (salaryMonth / salaryYear) wins. The payment date is only a fallback for old
+        // records that have no salary period saved. Before this, the filter used the payment
+        // date, so a November salary paid in December showed under December while the slip
+        // said November.
         function getStaffPaymentPeriod(p) {
+            const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+            const name=String(p.salaryMonth||String(p.month||'').split(' ')[0]||'').trim();
+            const idx=months.indexOf(name)+1;
             const d=p.date?new Date(p.date):new Date();
-            return {month:Number(p.salaryMonthNum||p.monthNum||(d.getMonth()+1)),year:Number(p.salaryYear||p.year||d.getFullYear())};
+            const valid=!isNaN(d.getTime());
+            const month=idx||Number(p.salaryMonthNum||p.monthNum||0)||(valid?d.getMonth()+1:new Date().getMonth()+1);
+            const year=Number(p.salaryYear||p.year||0)||(valid?d.getFullYear():new Date().getFullYear());
+            return {month,year};
         }
 
         function populateStaffActivityFilters() {
@@ -7285,12 +7298,24 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         function updateCategoryDropdown() {
             const sel = document.getElementById("ex-category");
             if (!sel) return;
+            // The six standard categories ship in the markup. A rebuild must add custom
+            // categories to that list, never replace it: an empty list left the required
+            // category field with no option to choose on a fresh device.
+            if (!sel.dataset.mfBaseCategories) {
+                try { sel.dataset.mfBaseCategories = JSON.stringify([...sel.options].map(o => ({ v: o.value, t: o.textContent }))); }
+                catch (e) { sel.dataset.mfBaseCategories = '[]'; }
+            }
+            let base = [];
+            try { base = JSON.parse(sel.dataset.mfBaseCategories) || []; } catch (e) { base = []; }
             const curVal = sel.value;
-            sel.innerHTML = "";
-            state.customCategories.forEach(cat => {
-                sel.innerHTML += `<option value="${cat}">${cat}</option>`;
+            const list = Array.isArray(base) ? base.slice() : [];
+            (state.customCategories || []).forEach(cat => {
+                const v = String(cat == null ? '' : cat).trim();
+                if (v && !list.some(x => x.v === v)) list.push({ v, t: v });
             });
-            if (curVal) sel.value = curVal;
+            sel.innerHTML = list.map(x => `<option value="${mfExpenseEscape(x.v)}">${mfExpenseEscape(x.t)}</option>`).join('');
+            if (curVal && list.some(x => x.v === curVal)) sel.value = curVal;
+            else if (list.length) sel.selectedIndex = 0;
         }
 
         function promptNewCategory() {
@@ -7415,7 +7440,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             const rows = payments.length ? payments.map((p,i)=>{
                 const mn = p.salaryMonth || (String(p.month||'').split(' ')[0]) || '-';
                 const yr = p.salaryYear || p.year || (String(p.month||'').match(/\d{4}/)||['-'])[0];
-                return `<tr><td>${i+1}</td><td><b>${mn}</b></td><td><b>${yr}</b></td><td>${formatToIndianDate(p.date)}</td><td style="color:#34d399;font-weight:800;">₹${(Number(p.amount)||0).toLocaleString('en-IN')}</td><td>${p.mode||'-'}</td><td style="white-space:nowrap;"><button class="btn-edit-sm" onclick="openEditSalaryPayment('${s.id}',${p._idx})"><i class="fa-solid fa-pen"></i> Edit</button> <button class="btn-edit-sm" style="background:#3f1d2e;color:#fb7185;" onclick="deleteSalaryPayment('${s.id}',${p._idx})"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+                return `<tr><td>${i+1}</td><td><b>${mn}</b></td><td><b>${yr}</b></td><td>${formatToIndianDate(p.date)}</td><td style="color:#34d399;font-weight:800;">₹${(Number(p.amount)||0).toLocaleString('en-IN')}</td><td>${p.mode||'-'}</td><td style="white-space:nowrap;"><button class="btn-edit-sm" style="background:#0f2f4d;color:#7dd3fc;" title="Salary Slip — Print / Save as PDF" onclick="printSalarySlip('${mfJsAttr(s.id)}',${p._idx})"><i class="fa-solid fa-file-invoice"></i> Slip</button> <button class="btn-edit-sm" onclick="openEditSalaryPayment('${s.id}',${p._idx})"><i class="fa-solid fa-pen"></i> Edit</button> <button class="btn-edit-sm" style="background:#3f1d2e;color:#fb7185;" onclick="deleteSalaryPayment('${s.id}',${p._idx})"><i class="fa-solid fa-trash"></i></button></td></tr>`;
             }).join('') : `<tr><td colspan="7" style="text-align:center;padding:20px;color:#64748b;">No salary payments recorded for this staff member.</td></tr>`;
             const yearRows = Object.keys(byYear).sort().reverse().map(y=>`<span style="display:inline-block;padding:5px 8px;margin:2px;border-radius:7px;background:rgba(96,165,250,.08);border:1px solid var(--border-subtle);">${y}: <b style="color:#fff;">₹${byYear[y].toLocaleString('en-IN')}</b></span>`).join('');
             document.getElementById('staff-detail-content').innerHTML = `
@@ -7450,6 +7475,209 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             if(confirm(`Delete salary payment of ₹${Number(s.salaryPayments[paymentIndex].amount||0).toLocaleString('en-IN')} for ${s.name}?`)){s.salaryPayments.splice(paymentIndex,1);persist();openStaffPayrollDetail(staffId);}
         }
 
+        // Printable salary slip for one recorded salary payment. It reads the saved payroll
+        // record only; no salary, expense or ledger value is recalculated or changed.
+        const MF_SALARY_SLIP_MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+        function mfSalaryAmountInWords(amount){
+            const ONES=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+            const TENS=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+            const two=n=>n<20?ONES[n]:(TENS[Math.floor(n/10)]+(n%10?' '+ONES[n%10]:''));
+            const three=n=>{const h=Math.floor(n/100),r=n%100;return [h?ONES[h]+' Hundred':'',r?(h?'and ':'')+two(r):''].filter(Boolean).join(' ');};
+            const words=n=>{
+                if(n<=0)return 'Zero';
+                const parts=[];let rest=n;
+                const crore=Math.floor(rest/10000000);rest%=10000000;
+                const lakh=Math.floor(rest/100000);rest%=100000;
+                const thousand=Math.floor(rest/1000);rest%=1000;
+                if(crore)parts.push(words(crore)+' Crore');
+                if(lakh)parts.push(two(lakh)+' Lakh');
+                if(thousand)parts.push(two(thousand)+' Thousand');
+                if(rest)parts.push(three(rest));
+                return parts.join(' ');
+            };
+            const raw=Math.round((Number(amount)||0)*100)/100;
+            const rupees=Math.floor(Math.abs(raw)),paise=Math.round((Math.abs(raw)-rupees)*100);
+            return `${raw<0?'Minus ':''}Rupees ${words(rupees)}${paise?' and '+two(paise)+' Paise':''} Only`;
+        }
+
+        const MF_SALARY_SLIP_CSS=`
+            .slip-bar{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:2px solid #111;padding:0 0 6px;margin:-6px 0 10px;}
+            .slip-bar h2{margin:0;font-size:13pt;letter-spacing:1.6px;text-transform:uppercase;}
+            .slip-bar .slip-sub{font-size:8pt;color:#333;text-align:right;line-height:1.5;}
+            .slip-table{font-size:8.9pt;margin:0;}
+            .slip-table th{background:#eef1f5;text-align:left;font-weight:700;width:22%;}
+            .slip-table td{width:28%;}
+            .slip-table td{background:#fff;}
+            .slip-table td.num{text-align:right;white-space:nowrap;font-weight:700;}
+            .slip-section{background:#111;color:#fff;font-size:7.8pt;font-weight:800;letter-spacing:.7px;text-transform:uppercase;padding:3px 6px;margin:11px 0 0;}
+            .slip-net{display:flex;justify-content:space-between;align-items:center;border:2px solid #111;padding:6px 8px;margin-top:8px;font-size:10.5pt;font-weight:800;}
+            .slip-words{font-size:8.2pt;margin:5px 0 0;color:#222;}
+            .slip-sign{display:flex;justify-content:space-between;gap:24px;margin-top:38px;}
+            .slip-sign div{width:45%;border-top:1px solid #333;padding-top:4px;text-align:center;font-size:8.2pt;}
+            .slip-note{font-size:7.6pt;color:#444;margin:16px 0 0;border-top:1px dashed #999;padding-top:6px;line-height:1.45;}
+        `;
+
+        function mfSalarySlipHTML(s,p,slipSeq=''){
+            const escTxt=v=>mfEscText(v==null?'':v);
+            const money2=v=>{const n=Number(v)||0;return (n<0?'-':'')+'₹'+Math.abs(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});};
+            // Old records may hold no date, a bad date or a DD/MM/YYYY date. Normalise first:
+            // an unreadable date must never print "NaN" on the slip.
+            const slipIsoDate=v=>{
+                const raw=String(v==null?'':v).trim();
+                if(!raw)return '';
+                let m=raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+                if(m)return `${m[1]}-${m[2]}-${m[3]}`;
+                m=raw.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+                if(m)return `${m[3]}-${String(m[2]).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`;
+                const d=new Date(raw);
+                return isNaN(d.getTime())?'':`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+            };
+            const payDateIso=slipIsoDate(p.date);
+            // The slip period comes from the same helper as the payroll filter, so the month
+            // printed on the slip is always the month the filter shows.
+            const period=getStaffPaymentPeriod(p);
+            const year=period.year;
+            const monthNum=period.month;
+            const periodLabel=`${MF_SALARY_SLIP_MONTHS[monthNum-1]||'-'} ${year}`;
+            // Salary at the time of payment wins. Old records have no saved salary, so they
+            // fall back to the current staff record and the slip says so.
+            const savedSalary=Number(p.salaryAtPayment);
+            const designated=savedSalary>0?savedSalary:(Number(s.salary)||0);
+            const salaryBasis=savedSalary>0?'at payment date':'current staff record';
+            const paid=Number(p.amount)||0;
+            // Period totals: every payment of the same salary month counts. A part payment
+            // must not show a false balance on each slip.
+            const periodPays=(Array.isArray(s.salaryPayments)?s.salaryPayments:[]).filter(x=>{
+                if(!x||typeof x!=='object')return false;
+                const q=getStaffPaymentPeriod(x);
+                return q.month===monthNum&&q.year===year;
+            });
+            const periodPaid=periodPays.reduce((sum,x)=>sum+(Number(x.amount)||0),0);
+            // If the salary changed inside the month, every slip of that month must use the
+            // same salary for the period balance: the latest salary saved in the month.
+            const salaryOf=x=>{const v=Number(x&&x.salaryAtPayment);return v>0?v:0;};
+            let periodSalary=0,latestKey='';
+            periodPays.forEach(x=>{
+                const v=salaryOf(x);
+                if(!v)return;
+                const key=String(x.date||'');
+                if(!periodSalary||key>=latestKey){periodSalary=v;latestKey=key;}
+            });
+            if(!periodSalary)periodSalary=designated;
+            const salaryChanged=periodPays.some(x=>salaryOf(x)>0&&salaryOf(x)!==periodSalary);
+            const periodBalance=Math.round((periodSalary-periodPaid)*100)/100;
+            const meta=p.paymentMeta||{};
+            const slipNo=`SLIP-${String(s.id||'').replace(/[^A-Za-z0-9]/g,'')}-${year}${String(monthNum).padStart(2,'0')}${slipSeq}`;
+            const particulars=[
+                ['Employee Name',s.name||'-','Employee ID',s.id||'-'],
+                ['Designation / Role',s.role||'Staff','Phone',s.phone||'-'],
+                ['Salary Month',periodLabel,'Payment Date',payDateIso?formatToIndianDate(payDateIso):'-'],
+                ['Date of Joining',slipIsoDate(s.date)?formatToIndianDate(slipIsoDate(s.date)):'-','Payment Status',periodBalance<-0.009?'Paid (Excess)':(periodBalance<=0.009?'Fully Paid':'Partly Paid')]
+            ].map(r=>`<tr><th>${escTxt(r[0])}</th><td>${escTxt(r[1])}</td><th>${escTxt(r[2])}</th><td>${escTxt(r[3])}</td></tr>`).join('');
+            const details=[['Payment Mode',p.mode||'-']];
+            // Mixed payments keep one component per method. Show each one, so the slip is
+            // never just "Mixed" with the split hidden.
+            (Array.isArray(meta.components)?meta.components:[]).forEach((c,i)=>{
+                if(!c||!(Number(c.amount)>0))return;
+                const bits=[money2(c.amount)];
+                const acct=[c.bankNameSnapshot,c.accountMaskedSnapshot].filter(Boolean).join(' · ');
+                if(acct)bits.push(acct);
+                if(c.upiId)bits.push(c.upiId);
+                if(c.reference)bits.push('Ref '+c.reference);
+                if(c.chequeNo)bits.push('Cheque '+c.chequeNo);
+                details.push([`Payment ${i+1} · ${c.mode||'Cash'}`,bits.join(' · ')]);
+            });
+            if(meta.bankNameSnapshot||meta.accountMaskedSnapshot)details.push(['Bank Account',[meta.bankNameSnapshot,meta.accountMaskedSnapshot].filter(Boolean).join(' · ')]);
+            if(meta.upiId)details.push(['UPI ID',[meta.upiApp,meta.upiId].filter(Boolean).join(' · ')]);
+            if(meta.reference)details.push([String(p.mode||'').toLowerCase().includes('upi')?'UTR / Reference':'Transaction Reference',meta.reference]);
+            if(meta.chequeNo)details.push(['Cheque / DD Number',meta.chequeNo]);
+            if(meta.channel&&String(meta.channel).toUpperCase()!=='CASH')details.push(['Payment Channel',meta.channel]);
+            if(meta.narration)details.push(['Narration',meta.narration]);
+            if(meta.transactionId)details.push(['Transaction ID',meta.transactionId]);
+            const detailRows=[];
+            for(let i=0;i<details.length;i+=2){
+                const a=details[i],b=details[i+1];
+                detailRows.push(b
+                    ? `<tr><th>${escTxt(a[0])}</th><td>${escTxt(a[1])}</td><th>${escTxt(b[0])}</th><td>${escTxt(b[1])}</td></tr>`
+                    : `<tr><th>${escTxt(a[0])}</th><td colspan="3">${escTxt(a[1])}</td></tr>`);
+            }
+            const periodBalanceRow=Math.abs(periodBalance)>=0.01?`<tr><td><b>Balance for the Period</b></td><td class="num"><b>${money2(periodBalance)}</b></td></tr>`:'';
+            const stamp=new Date().toLocaleString('en-IN');
+            return `${mfCompanyPrintHeader('')}
+                <div class="slip-bar"><h2>Salary Slip</h2><div class="slip-sub">Slip No.: <b>${escTxt(slipNo)}</b><br>Salary Period: <b>${escTxt(periodLabel)}</b><br>Generated: ${escTxt(stamp)}</div></div>
+                <div class="slip-section">Employee Particulars</div>
+                <table class="slip-table"><tbody>${particulars}</tbody></table>
+                <div class="slip-section">Salary &amp; Payment Summary</div>
+                <table class="slip-table">
+                    <thead><tr><th style="width:60%;">Particulars</th><th style="width:40%;text-align:right;">Amount</th></tr></thead>
+                    <tbody>
+                        <tr><td>Monthly Salary (${escTxt(salaryBasis)})</td><td class="num">${money2(designated)}</td></tr>
+                        ${Math.abs(periodSalary-designated)>=0.01?`<tr><td>Monthly Salary for the Period</td><td class="num">${money2(periodSalary)}</td></tr>`:''}
+                        <tr><td>Total Earnings</td><td class="num">${money2(periodSalary)}</td></tr>
+                        <tr><td>Deductions</td><td class="num">Nil</td></tr>
+                        <tr><td><b>Net Payable for the Period</b></td><td class="num"><b>${money2(periodSalary)}</b></td></tr>
+                        <tr><td>Amount Paid in this Slip</td><td class="num">${money2(paid)}</td></tr>
+                        <tr><td>Total Paid for the Period</td><td class="num">${money2(periodPaid)}</td></tr>
+                        ${periodBalanceRow}
+                    </tbody>
+                </table>
+                <div class="slip-net"><span>Net Amount Paid (this slip)</span><span>${money2(paid)}</span></div>
+                <p class="slip-words"><b>Amount in words:</b> ${escTxt(mfSalaryAmountInWords(paid))}</p>
+                <div class="slip-section">Payment Details</div>
+                <table class="slip-table"><tbody>${detailRows.join('')}</tbody></table>
+                <div class="slip-sign"><div>Employee Signature</div><div>For ${escTxt(state.companyProfile?.legalName||state.bizName||'')} &nbsp;—&nbsp; Authorised Signatory</div></div>
+                <p class="slip-note">This is a computer-generated salary slip issued from the payroll records of ${escTxt(state.companyProfile?.legalName||state.bizName||'')}. Deductions show Nil because no deduction is recorded in this salary payment entry. Period totals include every salary payment recorded for this month.${salaryChanged?` The monthly salary changed during this month; the period balance uses the latest salary of the month (${money2(periodSalary)}).`:''} This slip is a statement of the recorded payment only; it does not change any financial record.</p>`;
+        }
+
+        function printSalarySlip(staffId,paymentIndex){
+            const s=state.staff.find(x=>String(x.id)===String(staffId));
+            if(!s){alert('Staff record was not found.');return;}
+            const p=(s.salaryPayments||[])[Number(paymentIndex)];
+            if(!p){alert('This salary payment record was not found. Open the staff payroll detail again and retry.');return;}
+            // Two payments can belong to the same month (part payments). Give each slip its own
+            // number instead of printing the same document number twice.
+            const periodKey=x=>`${String(x.salaryMonth||x.month||'')}|${Number(x.salaryYear||x.year||0)}`;
+            const samePeriod=(s.salaryPayments||[]).filter(x=>periodKey(x)===periodKey(p));
+            const slipSeq=samePeriod.length>1?`-${samePeriod.indexOf(p)+1}`:'';
+            mfPrintA4Shell(`${state.bizName||'Company'} — Salary Slip`, mfSalarySlipHTML(s,p,slipSeq), null, true, MF_SALARY_SLIP_CSS);
+        }
+
+        // Print every salary slip of one month in a single PDF, one slip per page.
+        // Read-only: it uses the saved payroll records and changes nothing.
+        function printAllSalarySlips(){
+            const mSel=document.getElementById('opex-staff-month-filter'), ySel=document.getElementById('opex-staff-year-filter');
+            const monthNum=Number(mSel?.value||0), yearNum=Number(ySel?.value||0);
+            if(!(monthNum>=1&&monthNum<=12)||!yearNum){
+                alert('Choose one month and one year in the payroll filters first. Then press All Slips.');
+                return;
+            }
+            const monthName=MF_SALARY_SLIP_MONTHS[monthNum-1];
+            // Follow the All / Staff / Agents view, so only the staff on screen are printed.
+            const view=typeof currentStaffOpexView==='string'?currentStaffOpexView:'ALL';
+            const isAgent=s=>/collection|agent|field/i.test(String(s.role||''));
+            const viewLabel=view==='AGENTS'?'Collection Agents':view==='STAFF'?'Staff':'All Staff';
+            const viewStaff=(state.staff||[]).filter(s=>view==='AGENTS'?isAgent(s):view==='STAFF'?!isAgent(s):true);
+            const items=[];
+            viewStaff.forEach(s=>{
+                const pays=Array.isArray(s.salaryPayments)?s.salaryPayments:[];
+                pays.forEach(p=>{
+                    if(!p||typeof p!=='object')return;
+                    // Same rule as the payroll filter and the slip header.
+                    const per=getStaffPaymentPeriod(p);
+                    if(per.month!==monthNum||per.year!==yearNum)return;
+                    const same=pays.filter(x=>{const q=getStaffPaymentPeriod(x);return q.month===per.month&&q.year===per.year;});
+                    items.push({s,p,seq:same.length>1?`-${same.indexOf(p)+1}`:''});
+                });
+            });
+            if(!items.length){
+                alert(`No salary payment is recorded for ${monthName} ${yearNum} in the ${viewLabel} view. Choose another month, year or view.`);
+                return;
+            }
+            items.sort((a,b)=>String(a.s.name||'').localeCompare(String(b.s.name||''))||String(a.p.date||'').localeCompare(String(b.p.date||'')));
+            const body=items.map((it,i)=>`<div class="${i?'mf-page-break':''}">${mfSalarySlipHTML(it.s,it.p,it.seq)}</div>`).join('');
+            mfPrintA4Shell(`${state.bizName||'Company'} — Salary Slips ${monthName} ${yearNum} · ${viewLabel} (${items.length})`, body, null, true, MF_SALARY_SLIP_CSS);
+        }
+
         function openPaySalaryModal(staffId) {
             const s = state.staff.find(x => x.id === staffId); if (!s) return;
             document.getElementById('ps-staff-id').value=s.id;
@@ -7457,7 +7685,8 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             document.getElementById('ps-name-disp').innerText=s.name;
             document.getElementById('ps-role-disp').innerText=s.role;
             document.getElementById('ps-salary-disp').innerText='₹'+Number(s.salary||0).toLocaleString('en-IN');
-            document.getElementById('ps-amount').value=s.salary;
+            // Always start blank: never carry the amount or the source details of the last entry.
+            document.getElementById('ps-amount').value='';
             populateSalaryMonthOptions();
             setDmyValues('ps',mfIsoToday());
             document.getElementById('ps-mode').value='Bank Transfer'; if(window.mfPMResetInline)mfPMResetInline('ps-mode');
@@ -7470,11 +7699,19 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             e.preventDefault();
             const staffId=document.getElementById('ps-staff-id').value, editIndex=Number(document.getElementById('ps-payment-index').value);
             const amt=parseFloat(document.getElementById('ps-amount').value), salaryMonthNum=Number(document.getElementById('ps-salary-month').value), salaryYear=Number(document.getElementById('ps-salary-year').value);
+            // A salary payment must be a real positive amount. Zero and negative values would
+            // create a meaningless payroll record and a wrong salary slip.
+            if(!Number.isFinite(amt) || amt<=0){ alert('Enter a salary amount greater than zero.'); document.getElementById('ps-amount').focus(); return; }
             const date=getDmyIsoString('ps'), mode=document.getElementById('ps-mode').value;
             const sourceResult=mfPMReadInlineMeta('ps-mode',amt,mode,'OUT'); if(!sourceResult.ok)return;
             const monthsList=['January','February','March','April','May','June','July','August','September','October','November','December'], salaryMonth=monthsList[salaryMonthNum-1];
             const s=state.staff.find(x=>x.id===staffId); if(!s) return; if(!Array.isArray(s.salaryPayments)) s.salaryPayments=[];
-            const rec={amount:amt,salaryMonth,salaryYear,month:salaryMonth+' '+salaryYear,year:salaryYear,date,mode,paymentMeta:sourceResult.meta};
+            // Freeze the monthly salary of this payment, so a later salary change cannot
+            // rewrite the month, balance or status on an old slip. An edit keeps the value
+            // that was saved with the payment.
+            const prevPay=editIndex>=0?s.salaryPayments[editIndex]:null;
+            const salaryAtPayment=Number(prevPay&&prevPay.salaryAtPayment)>0?Number(prevPay.salaryAtPayment):(Number(s.salary)||0);
+            const rec={amount:amt,salaryMonth,salaryYear,month:salaryMonth+' '+salaryYear,year:salaryYear,date,mode,paymentMeta:sourceResult.meta,salaryAtPayment};
             if(editIndex>=0 && s.salaryPayments[editIndex]) { s.salaryPayments[editIndex]=rec; alert(`Salary payment updated for ${s.name} — ${salaryMonth} ${salaryYear}.`); }
             else { s.salaryPayments.push(rec); alert(`Salary of ₹${amt.toLocaleString('en-IN')} paid to ${s.name} for ${salaryMonth} ${salaryYear}!`); }
             closeModal('modal-pay-salary'); persist();
@@ -7506,6 +7743,8 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         function handleExpenseSubmit(e) {
             e.preventDefault();
             const cat=document.getElementById('ex-category').value, amt=parseFloat(document.getElementById('ex-amount').value), mode=document.getElementById('ex-mode').value, desc=document.getElementById('ex-desc').value, date=getDmyIsoString('ex');
+            // An expense must be a real positive amount. Zero and negative values are rejected.
+            if(!Number.isFinite(amt) || amt<=0){ alert('Enter an expense amount greater than zero.'); document.getElementById('ex-amount').focus(); return; }
             const sourceResult=mfPMReadInlineMeta('ex-mode',amt,mode,'OUT'); if(!sourceResult.ok)return;
             const expenseMonth=Number(document.getElementById('ex-month-period').value), expenseYear=Number(document.getElementById('ex-year-period').value), monthsList=['January','February','March','April','May','June','July','August','September','October','November','December'];
             const rec={category:cat,amount:amt,mode,paymentMeta:sourceResult.meta,desc,date,expenseMonth,expenseYear,month:monthsList[expenseMonth-1],year:expenseYear};
@@ -17225,12 +17464,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     return `<div class="mfpm-inline" id="mfpm-inline-${prefix}" data-prefix="${prefix}">
       <div class="mfpm-source-title"><span class="mfpm-source-icon">↗</span><span>Payment source</span></div>
       <div class="mfpm-inline-grid">
-        <div class="mfpm-bank-field"><label>Bank Account</label><select id="mfpm-${prefix}-bank" onchange="mfPMRefreshInline('${prefix}')">${optsBanks()}</select></div>
-        <div class="mfpm-channel-field"><label id="mfpm-${prefix}-channel-label">Payment Channel</label><select id="mfpm-${prefix}-channel" onchange="mfPMRefreshInline('${prefix}')"></select></div>
-        <div class="mfpm-upi-field"><label>Bank-linked UPI ID</label><select id="mfpm-${prefix}-upi">${optsUpi('')}</select></div>
-        <div class="mfpm-ref-field"><label id="mfpm-${prefix}-ref-label">Transaction Reference</label><input id="mfpm-${prefix}-ref" placeholder="Enter reference, if available"></div>
-        <div class="mfpm-cheque-field"><label>Cheque / DD Number</label><input id="mfpm-${prefix}-cheque" placeholder="Enter full cheque / DD number"></div>
-        <div class="mfpm-note-field"><label>Narration (optional)</label><input id="mfpm-${prefix}-note" placeholder="Add a short payment note"></div>
+        <div class="mfpm-bank-field"><label>Bank Account</label><select id="mfpm-${prefix}-bank" autocomplete="off" onchange="mfPMRefreshInline('${prefix}')">${optsBanks()}</select></div>
+        <div class="mfpm-channel-field"><label id="mfpm-${prefix}-channel-label">Payment Channel</label><select id="mfpm-${prefix}-channel" autocomplete="off" onchange="mfPMRefreshInline('${prefix}')"></select></div>
+        <div class="mfpm-upi-field"><label>Bank-linked UPI ID</label><select id="mfpm-${prefix}-upi" autocomplete="off">${optsUpi('')}</select></div>
+        <div class="mfpm-ref-field"><label id="mfpm-${prefix}-ref-label">Transaction Reference</label><input id="mfpm-${prefix}-ref" placeholder="Enter reference, if available" autocomplete="off" data-lpignore="true" data-1p-ignore="true"></div>
+        <div class="mfpm-cheque-field"><label>Cheque / DD Number</label><input id="mfpm-${prefix}-cheque" placeholder="Enter full cheque / DD number" autocomplete="off" data-lpignore="true" data-1p-ignore="true"></div>
+        <div class="mfpm-note-field"><label>Narration (optional)</label><input id="mfpm-${prefix}-note" placeholder="Add a short payment note" autocomplete="off" data-lpignore="true" data-1p-ignore="true"></div>
       </div>
       <div id="mfpm-${prefix}-mixed" class="mfpm-mixed-box" style="display:none">
         <div class="mfpm-mixed-head"><div><b>Mixed payment</b><small>Add only the methods actually used.</small></div><button type="button" class="mfpm-mini-btn" onclick="mfPMAddMixedRow('${prefix}')">＋ Add payment method</button></div>
@@ -17273,6 +17512,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   window.mfPMResetInline=function(prefix){
     if(mixedDraft[prefix])delete mixedDraft[prefix];
     ['bank','channel','upi','ref','cheque','note'].forEach(k=>{const el=$(`mfpm-${prefix}-${k}`);if(el)el.value='';});
+    ['mixed-rows','mixed-total'].forEach(k=>{const el=$(`mfpm-${prefix}-${k}`);if(!el)return;if(k==='mixed-total')el.textContent='₹0.00';else el.innerHTML='';});
     if($(prefix))window.mfPMUpdateInline(prefix);
   };
   window.mfPMResetInlineGroup=function(prefixStart){
@@ -17336,7 +17576,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         <div class="mfpm-component-heading"><b>Payment ${String(i+1).padStart(2,'0')}</b>${rows.length>1?`<button type="button" class="mfpm-mini-btn mfpm-remove-btn" onclick="mfPMRemoveMixedRow('${prefix}',${i})">Remove</button>`:''}</div>
         <div class="mfpm-component-grid">
           <div><label>Payment Method</label><select data-k="mode" onchange="mfPMMixedChange('${prefix}',${i},'mode',this.value)"><option value="Cash" ${r.mode==='Cash'?'selected':''}>Cash</option><option value="UPI" ${r.mode==='UPI'?'selected':''}>UPI</option><option value="Bank Transfer" ${r.mode==='Bank Transfer'?'selected':''}>Bank Transfer (NEFT / RTGS / IMPS)</option><option value="Cheque / DD" ${r.mode==='Cheque / DD'?'selected':''}>Cheque / Demand Draft</option></select></div>
-          <div><label>Amount (₹)</label><input data-k="amount" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(r.amount)}" oninput="mfPMMixedChange('${prefix}',${i},'amount',this.value)"></div>
+          <div><label>Amount (₹)</label><input data-k="amount" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(r.amount)}" autocomplete="off" data-lpignore="true" oninput="mfPMMixedChange('${prefix}',${i},'amount',this.value)"></div>
           <div style="${showBank?'':'display:none'}"><label>Bank Account</label><select data-k="bankId" onchange="mfPMMixedChange('${prefix}',${i},'bankId',this.value)">${optsBanks(r.bankId)}</select></div>
           <div style="${showChannel?'':'display:none'}"><label>${k==='BANK'?'Transfer Method':'Instrument Type'}</label><select data-k="channel" onchange="mfPMMixedChange('${prefix}',${i},'channel',this.value)">${channelOptionsFor(k,r.channel||'')}</select></div>
           <div style="${showUpi?'':'display:none'}"><label>Bank-linked UPI ID</label><select data-k="upiId" onchange="mfPMMixedChange('${prefix}',${i},'upiId',this.value)">${optsUpi(r.bankId,r.upiId)}</select></div>
