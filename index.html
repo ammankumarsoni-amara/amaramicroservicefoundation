@@ -5,6 +5,11 @@
     <script>document.documentElement.classList.add('mf-storage-loading');if(new URLSearchParams(location.search).get('mfqa')==='1')document.documentElement.classList.add('mf-qa-preview');</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#07111f">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="format-detection" content="telephone=no">
     <title>Loan Management</title>
     <meta name="mf-build" content="V55-AUDIT-REV25-SAFE-RESTORE-XSS-ESCAPE-2026-12-03">
     <script>
@@ -1562,6 +1567,132 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
 </style>
 
 <style>#modal-cloud{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(2,6,23,.92)}</style>
+<style id="mf-range-lump-css">
+.legacy-emi-btn.teal{background:linear-gradient(135deg,#14b8a6,#0f766e);border-color:rgba(45,212,191,.35)}
+.legacy-emi-btn.navy{background:linear-gradient(135deg,#0f2a44,#0b3b3a);border-color:rgba(45,212,191,.3)}
+#modal-range-emi .modal-card,#modal-lump-sum .modal-card{width:min(1040px,96vw);max-width:1040px;}
+.mf-ru-customer{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+.mf-ru-avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#10b981,#047857);color:#fff;font-weight:900;font-size:1rem;flex:0 0 38px;}
+.mf-ru-customer b{color:#fff;font-size:.95rem;display:block;}
+.mf-ru-customer .mf-ru-sub{color:#94a3b8;font-size:.7rem;}
+.mf-ru-customer .loan-badge{margin-left:auto;}
+.mf-ru-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:12px;align-items:start;}
+.mf-ru-col{display:flex;flex-direction:column;gap:10px;min-width:0;}
+.mf-ru-panel{background:rgba(255,255,255,.035);border:1px solid var(--border-subtle);border-radius:12px;padding:12px;min-width:0;}
+.mf-ru-panel h6{margin:0 0 4px;color:#fff;font-size:.84rem;font-weight:800;}
+.mf-ru-help{font-size:.66rem;color:#94a3b8;line-height:1.5;margin:0 0 9px;}
+.mf-ru-dates{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;}
+.mf-ru-field label,.mf-ru-dates label{display:block;font-size:.66rem;color:#cbd5e1;font-weight:700;margin-bottom:4px;}
+.mf-ru-dates input,.mf-ru-field input{width:100%;box-sizing:border-box;padding:9px 10px;min-height:40px;border-radius:9px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);color:#fff;font-size:.8rem;font-weight:700;outline:none;color-scheme:dark;}
+.mf-ru-dates input:focus,.mf-ru-field input:focus{border-color:rgba(45,212,191,.7);box-shadow:0 0 0 2px rgba(45,212,191,.12);}
+.mf-ru-quick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;}
+.mf-ru-quick button{background:rgba(45,212,191,.1);border:1px solid rgba(45,212,191,.3);color:#5eead4;border-radius:8px;padding:6px 9px;font-size:.66rem;font-weight:800;cursor:pointer;}
+.mf-ru-quick button:hover{background:rgba(45,212,191,.18);}
+.mf-ru-meta{font-size:.64rem;color:#64748b;line-height:1.45;}
+.mf-ru-summary{background:linear-gradient(135deg,#0f2a44,#0b3b3a);border:1px solid rgba(45,212,191,.25);border-radius:12px;padding:12px;color:#e2e8f0;}
+.mf-ru-summary .mf-ru-count{font-size:.68rem;color:#99f6e4;font-weight:800;}
+.mf-ru-summary .mf-ru-total{font-size:1.45rem;font-weight:900;color:#fff;margin:3px 0 9px;}
+.mf-ru-summary .mf-ru-split{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+.mf-ru-summary .mf-ru-split>div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);border-radius:9px;padding:7px 8px;min-width:0;}
+.mf-ru-summary .mf-ru-split span{display:block;font-size:.6rem;color:#94a3b8;}
+.mf-ru-summary .mf-ru-split b{font-size:.78rem;color:#fff;display:block;overflow-wrap:anywhere;}
+.mf-ru-summary .mf-ru-avail{display:flex;justify-content:space-between;font-size:.7rem;color:#cbd5e1;margin-top:9px;gap:8px;}
+.mf-ru-summary .mf-ru-avail b{color:#5eead4;}
+.mf-ru-warn{margin-top:8px;padding:7px 9px;border-radius:8px;border:1px solid rgba(245,158,11,.3);background:rgba(245,158,11,.08);color:#fde68a;font-size:.66rem;line-height:1.45;}
+.mf-ru-empty{font-size:.72rem;color:#94a3b8;padding:8px 2px;line-height:1.5;}
+.mf-ru-error{font-size:.72rem;color:#fca5a5;font-weight:700;padding:8px 2px;line-height:1.5;}
+.mf-ru-review-toggle{background:none;border:none;color:#60a5fa;font-size:.74rem;font-weight:800;cursor:pointer;padding:0;width:100%;text-align:left;}
+.mf-ru-review-list{margin-top:8px;display:grid;gap:6px;max-height:32vh;overflow:auto;}
+.mf-ru-review-row{display:flex;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);font-size:.72rem;}
+.mf-ru-review-row b{color:#fff;}
+.mf-ru-review-row .mf-ru-amt{color:#34d399;font-weight:800;white-space:nowrap;}
+.mf-ru-review-row small{display:block;color:#94a3b8;font-size:.62rem;margin-top:2px;line-height:1.4;}
+.mf-ru-avail-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:.76rem;color:#cbd5e1;}
+.mf-ru-avail-row b{color:#34d399;font-size:1rem;font-weight:900;}
+.mf-ru-save{width:100%;border:none;border-radius:10px;padding:12px;font-size:.82rem;font-weight:900;color:#fff;background:linear-gradient(135deg,#14b8a6,#0f766e);cursor:pointer;letter-spacing:.01em;}
+.mf-ru-save:hover{filter:brightness(1.06);}
+.mf-ru-save:disabled{opacity:.45;cursor:not-allowed;filter:none;}
+.mf-ru-mixed-help{display:none;margin-top:7px;padding:8px 9px;border-radius:8px;border:1px solid rgba(45,212,191,.25);background:rgba(45,212,191,.06);color:#99f6e4;font-size:.66rem;line-height:1.45;}
+.mf-ru-panel .form-group select{width:100%;box-sizing:border-box;}
+@media(max-width:820px){.mf-ru-grid{grid-template-columns:1fr;}.mf-ru-summary .mf-ru-split{grid-template-columns:1fr 1fr;}}
+</style>
+<style id="mf-final-responsive-smooth-ui">
+/* Final responsive + smoothness layer. Visual only: no data, sync or event logic here. */
+@media screen {
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+  body{min-height:100dvh;padding-bottom:calc(44px + env(safe-area-inset-bottom));}
+  .top-header{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));}
+  .main-wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));}
+  img,svg,canvas,video{max-width:100%;}
+  #feed-list > *{content-visibility:auto;contain-intrinsic-size:auto 220px;}
+  @media (min-width:1100px){
+    .header-content{flex-direction:row!important;align-items:center;gap:14px;}
+    .biz-brand-box{flex:1 1 220px;min-width:180px;}
+    .header-content,.main-wrap{max-width:1440px;}
+    .btn-action-group{flex:0 1 auto;}
+  }
+  @media (min-width:1500px){
+    .header-content,.main-wrap{max-width:1520px;}
+  }
+  @media (min-width:701px){
+    ::-webkit-scrollbar{width:9px;height:9px;}
+    ::-webkit-scrollbar-track{background:transparent;}
+    ::-webkit-scrollbar-thumb{background:rgba(148,163,184,.30);border-radius:99px;border:2px solid transparent;background-clip:padding-box;}
+    ::-webkit-scrollbar-thumb:hover{background:rgba(148,163,184,.55);background-clip:padding-box;}
+  }
+  @media (max-width:700px){
+    .top-header{position:relative!important;top:auto!important;padding:8px max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
+    .header-content{gap:7px;}
+    .header-top-row{gap:6px;}
+    .biz-input{min-height:38px!important;font-size:.94rem!important;padding:6px 10px!important;border-radius:9px!important;}
+    .btn-action-group{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important;}
+    .btn-action-group .btn-header{flex-direction:column!important;gap:2px!important;min-height:47px!important;padding:5px 3px!important;font-size:.6rem!important;line-height:1.12!important;white-space:normal!important;text-align:center;}
+    .btn-action-group .btn-header i{font-size:.84rem;}
+    .main-wrap{padding:10px max(10px,env(safe-area-inset-right)) 20px max(10px,env(safe-area-inset-left));display:flex;flex-direction:column;}
+    .main-wrap > *{min-width:0;}
+    .main-wrap > .cloud-banner{order:1;}
+    .main-wrap > .kpi-grid{order:2;}
+    .main-wrap > .tab-scroll-wrapper{order:3;margin-top:4px;}
+    .main-wrap > #tab-npa,.main-wrap > #tab-feed,.main-wrap > #tab-expenses,.main-wrap > #tab-borrowings,.main-wrap > #tab-passbook,.main-wrap > #tab-products,.main-wrap > #tab-all,.main-wrap > #tab-phaseb{order:4;}
+    .main-wrap > #business-growth-panel{order:5;}
+    .tab-scroll-wrapper{position:sticky;top:0;z-index:95;}
+    .tab-shell{box-shadow:0 8px 22px rgba(0,0,0,.28);}
+    .tab-row-secondary{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:4px!important;}
+    .tab-row-secondary .tab-btn{font-size:.58rem!important;padding:7px 2px!important;line-height:1.12!important;gap:4px!important;}
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),select,textarea{font-size:16px!important;min-width:0!important;max-width:100%!important;}
+    .modal-card input,.modal-card select,.modal-card textarea{min-width:0!important;max-width:100%!important;box-sizing:border-box!important;}
+    .modal-overlay{align-items:flex-end!important;padding:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
+    .modal-overlay .modal-card{width:100%!important;max-width:100%!important;max-height:93dvh!important;border-radius:20px 20px 0 0!important;border-left:0!important;border-right:0!important;border-bottom:0!important;padding:14px 14px calc(16px + env(safe-area-inset-bottom))!important;box-shadow:0 -14px 44px rgba(0,0,0,.5)!important;}
+    .modal-overlay .modal-card::before{content:"";display:block;width:40px;height:4px;border-radius:99px;background:rgba(148,163,184,.38);margin:-4px auto 12px;}
+    #app-lock-overlay{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
+    .mf-loan-modal-overlay{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}
+    .btn-header,.tab-btn,.legacy-emi-btn,.recovery-filter-btn,.filter-chip{min-height:44px;}
+    .btn-collect-sm,.btn-foreclose-sm,.btn-edit-sm{min-height:38px;}
+    .filter-chip{display:inline-flex;align-items:center;}
+    .table-wrap{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;}
+    #feed-list > *{content-visibility:auto;contain-intrinsic-size:auto 260px;}
+  }
+  @media (max-width:420px){
+    .btn-action-group .btn-header{font-size:.54rem!important;min-height:46px!important;}
+    .tab-row-primary{grid-template-columns:repeat(3,minmax(0,1fr))!important;}
+    .tab-row-secondary{grid-template-columns:repeat(5,minmax(0,1fr))!important;}
+    .tab-btn{font-size:.6rem!important;padding:7px 3px!important;gap:4px!important;}
+    .tab-row-secondary .tab-btn{font-size:.53rem!important;padding:7px 1px!important;}
+    .tab-btn i{font-size:.72rem;}
+  }
+  @media (pointer:coarse){
+    .btn-header:hover,.kpi-card.kpi-clickable:hover,.tab-btn:hover{transform:none!important;}
+    .client-card,.kpi-card,.btn-header,.tab-btn{transition:background-color .12s linear,border-color .12s linear!important;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important;}
+  }
+}
+@media print{
+  .tab-scroll-wrapper{position:static!important;}
+  #feed-list > *{content-visibility:visible!important;}
+}
+</style>
 </head>
 <body>
 <div id="app-lock-overlay" aria-modal="true" role="dialog" aria-label="App Lock">
@@ -2858,6 +2989,112 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
 
             <div id="bulk-emi-preview" class="bulk-preview">Choose EMIs to preview the collection.</div>
             <button type="button" class="btn-submit" style="width:100%;margin-top:2px;background:linear-gradient(135deg,#10b981,#047857);" onclick="confirmBulkEmiCollection()">✓ Save Collection</button>
+        </div>
+    </div>
+
+    <!-- MODAL: RANGE EMI COLLECTION -->
+    <div class="modal-overlay" id="modal-range-emi">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="range-emi-title">
+            <div class="modal-title">
+                <span id="range-emi-title"><i class="fa-solid fa-calendar-days" style="color:#2dd4bf;margin-right:8px;"></i> Range EMI</span>
+                <i class="fa-solid fa-xmark" onclick="closeModal('modal-range-emi')" style="cursor:pointer;color:#94a3b8;"></i>
+            </div>
+            <input type="hidden" id="range-emi-loan-id">
+            <div class="mf-ru-customer">
+                <span class="mf-ru-avatar" id="range-emi-avatar">-</span>
+                <div><b id="range-emi-name">-</b><div class="mf-ru-sub" id="range-emi-sub">-</div></div>
+                <span class="loan-badge" id="range-emi-id">-</span>
+            </div>
+            <div class="mf-ru-grid">
+                <div class="mf-ru-col">
+                    <div class="mf-ru-panel">
+                        <h6>Choose EMI due dates</h6>
+                        <p class="mf-ru-help">Both dates are included. Paid EMIs are skipped. Part-paid EMIs include only the balance. Collection always starts from the oldest unpaid EMI.</p>
+                        <div class="mf-ru-dates">
+                            <div><label for="range-emi-from">From</label><input type="date" id="range-emi-from" onchange="updateRangeEmiPreview()"></div>
+                            <div><label for="range-emi-through">Through</label><input type="date" id="range-emi-through" onchange="updateRangeEmiPreview()"></div>
+                        </div>
+                        <div class="mf-ru-quick">
+                            <button type="button" onclick="rangeEmiQuick('NEXT10')">Next 10 unpaid</button>
+                            <button type="button" onclick="rangeEmiQuick('TODAY')">Due through today</button>
+                            <button type="button" onclick="rangeEmiQuick('ALL')">All unpaid</button>
+                        </div>
+                        <div class="mf-ru-meta" id="range-emi-schedule-meta">-</div>
+                    </div>
+                    <div class="mf-ru-summary" id="range-emi-summary"></div>
+                    <div class="mf-ru-panel">
+                        <button type="button" class="mf-ru-review-toggle" id="range-emi-review-toggle" onclick="mfRuToggleReview('range-emi')" aria-expanded="true">▾ Review installments (0)</button>
+                        <div id="range-emi-review" class="mf-ru-review-list"></div>
+                    </div>
+                </div>
+                <div class="mf-ru-col">
+                    <div class="mf-ru-panel">
+                        <div class="mf-ru-field" style="margin-bottom:6px;"><label for="range-emi-pay-date">Payment date</label><input type="date" id="range-emi-pay-date" onchange="updateRangeEmiPreview()"></div>
+                        <p class="mf-ru-help">Payments post immediately. A future date is saved as an advance reference. Earlier receipt dates stay unchanged.</p>
+                        <div class="form-group" style="margin-bottom:10px;">
+                            <label for="range-emi-payment-mode">Payment mode</label>
+                            <select id="range-emi-payment-mode" onchange="updateRangeEmiPreview()">
+                                <option value="Cash">Cash</option>
+                                <option value="UPI">UPI</option>
+                                <option value="Bank Transfer">Bank Transfer (NEFT / RTGS / IMPS)</option>
+                                <option value="Bank Cheque">Cheque / Demand Draft</option>
+                                <option value="Cash + UPI (Both)">Mixed Payment (multiple components)</option>
+                            </select>
+                            <div id="range-emi-mixed-help" class="mf-ru-mixed-help">Mixed Payment: enter the Cash / UPI / bank / cheque components for the full amount to collect. The system splits the recorded components across the collected EMIs in proportion to each EMI amount, and every component total must reconcile exactly.</div>
+                        </div>
+                        <div class="mf-ru-field"><label for="range-emi-note">Note or reference (optional)</label><input type="text" id="range-emi-note" placeholder="Receipt or transfer reference" autocomplete="off"></div>
+                    </div>
+                    <button type="button" class="mf-ru-save" id="range-emi-save-btn" onclick="confirmRangeEmiCollection()" disabled>Save collection</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: LUMP SUM PAYMENT -->
+    <div class="modal-overlay" id="modal-lump-sum">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="lump-emi-title">
+            <div class="modal-title">
+                <span id="lump-emi-title"><i class="fa-solid fa-plus" style="color:#5eead4;margin-right:8px;"></i> Lump Sum Payment</span>
+                <i class="fa-solid fa-xmark" onclick="closeModal('modal-lump-sum')" style="cursor:pointer;color:#94a3b8;"></i>
+            </div>
+            <input type="hidden" id="lump-emi-loan-id">
+            <div class="mf-ru-customer">
+                <span class="mf-ru-avatar" id="lump-emi-avatar">-</span>
+                <div><b id="lump-emi-name">-</b><div class="mf-ru-sub" id="lump-emi-sub">-</div></div>
+                <span class="loan-badge" id="lump-emi-id">-</span>
+            </div>
+            <div class="mf-ru-grid">
+                <div class="mf-ru-col">
+                    <div class="mf-ru-panel">
+                        <div class="mf-ru-avail-row"><span>Available for payment</span><b id="lump-emi-available">₹0</b></div>
+                        <div class="mf-ru-field" style="margin-bottom:6px;"><label for="lump-emi-amount">Amount received</label><input type="number" id="lump-emi-amount" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" oninput="updateLumpSumPreview()"></div>
+                        <p class="mf-ru-help">The oldest unpaid EMI is filled first. Any extra goes to the next unpaid EMI. Penalties stay separate.</p>
+                    </div>
+                    <div class="mf-ru-panel">
+                        <button type="button" class="mf-ru-review-toggle" id="lump-emi-review-toggle" onclick="mfRuToggleReview('lump-emi')" aria-expanded="true">▾ Payment allocation</button>
+                        <div id="lump-emi-review" class="mf-ru-review-list"></div>
+                    </div>
+                </div>
+                <div class="mf-ru-col">
+                    <div class="mf-ru-panel">
+                        <div class="mf-ru-field" style="margin-bottom:6px;"><label for="lump-emi-pay-date">Payment date</label><input type="date" id="lump-emi-pay-date" onchange="updateLumpSumPreview()"></div>
+                        <p class="mf-ru-help">Payments post immediately. A future date is saved as an advance reference. Earlier receipt dates stay unchanged.</p>
+                        <div class="form-group" style="margin-bottom:10px;">
+                            <label for="lump-emi-payment-mode">Payment mode</label>
+                            <select id="lump-emi-payment-mode" onchange="updateLumpSumPreview()">
+                                <option value="Cash">Cash</option>
+                                <option value="UPI">UPI</option>
+                                <option value="Bank Transfer">Bank Transfer (NEFT / RTGS / IMPS)</option>
+                                <option value="Bank Cheque">Cheque / Demand Draft</option>
+                                <option value="Cash + UPI (Both)">Mixed Payment (multiple components)</option>
+                            </select>
+                            <div id="lump-emi-mixed-help" class="mf-ru-mixed-help">Mixed Payment: enter the Cash / UPI / bank / cheque components for the full amount received. The total of all components must match the amount received exactly.</div>
+                        </div>
+                        <div class="mf-ru-field"><label for="lump-emi-note">Note or reference (optional)</label><input type="text" id="lump-emi-note" placeholder="Receipt or transfer reference" autocomplete="off"></div>
+                    </div>
+                    <button type="button" class="mf-ru-save" id="lump-emi-save-btn" onclick="confirmLumpSumCollection()" disabled>Save collection</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -5020,6 +5257,12 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                         window.mfFirebaseInitialSyncReady=true;startFirebaseListener();
                         const verified=await mfV2Reconcile(validLocalSnapshot?'local-ready':'server-bootstrap');
                         if(validLocalSnapshot || verified && mfV2BaselineReady()){markStorageReady();renderAll();}
+                        else if(!validLocalSnapshot && !mfV2DirtyAt()){
+                            // Signed in but this cloud namespace has no published baseline yet
+                            // (for example a brand-new business). Let the app open and allow
+                            // the first saved entry to establish the cloud baseline.
+                            mfV2ArmBaseline();markStorageReady();renderAll();
+                        }
                     }catch(e){
                         if(validLocalSnapshot){
                             markStorageReady();
@@ -5043,10 +5286,24 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                     const mirrored=await mfScaleBuildLocalEntities(false);
                     if(mirrored) mfScaleResetDirty();
                 }
+                // Fresh device with no cloud account connected: release the loading state so the
+                // app is usable. A currently signed-in cloud startup is never interrupted.
+                if(!validLocalSnapshot && !mfStorageInitialized){
+                    setTimeout(()=>{
+                        try{
+                            if(mfStorageInitialized || localStorage.getItem('MF_CLEAR_ALL_DATA_PENDING')==='1') return;
+                            if(mfFirestoreDb && mfFirebaseSyncCode && mfFirebaseUser) return;
+                            markStorageReady();
+                            renderAll();
+                        }catch(e){}
+                    },1200);
+                }
             }catch(err){
                 console.error('Clean authoritative storage initialization failed',err);
                 mfDbReady=false; mfV2LocalStateReady=false;
                 updateSecureCloudStatus('⚠️ Secure startup could not verify the local/cloud database. Existing data was not overwritten.',true);
+                // Never leave the dashboard hidden behind an endless Loading state after a failed start.
+                try{ markStorageReady(); renderAll(); }catch(e){}
             }
         }
 
@@ -5073,6 +5330,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
         const MF_SYNC_V2_KINDS=['loans','products','staff','expenses','borrowings','payments'];
         let mfFirebaseInitKey='';
         let mfFirebaseListenerKey='';
+        let mfFirebaseListenerDeniedRetries=0;
         let mfFirebaseAuthListenerAttached=false;
         // HARD RELOAD SAFETY: Firebase/Auth may become ready before IndexedDB finishes
         // restoring the verified local business snapshot. Never let cloud reconciliation
@@ -5276,7 +5534,13 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
           try{return await ref.get({source:'server'});}catch(e){
             if(e?.code==='permission-denied' && mfFirebaseUser){
               await ref.set({ownerUid:mfFirebaseUser.uid,schemaVersion:'AMARA-SYNC-V2',updatedByDevice:mfFirebaseDeviceId},{merge:true});
-              return await ref.get({source:'server'});
+              const created=await ref.get({source:'server'});
+              // The realtime listener may have been rejected while this new cloud root
+              // did not exist yet. Attach it again now that the owner root is created.
+              if(!mfFirebaseListenerUnsub && window.mfFirebaseInitialSyncReady){
+                setTimeout(()=>{try{startFirebaseListener();}catch(e2){}},0);
+              }
+              return created;
             }
             throw e;
           }
@@ -5422,9 +5686,21 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
           if(showConfirm&&!confirm('Replace the records on this device with the verified cloud version?'))return false;
           if(!showConfirm&&(mfV2DirtyAt()||localStorage.getItem('MF_CLEAR_ALL_DATA_PENDING')==='1'))return false;
           const root=mfV2Root(), target=mfSyncTarget(), uid=mfFirebaseUser.uid, epoch=mfStateMutationEpoch, save=mfSaveRequest;
-          const snap=serverSnapshot||await root.get({source:'server'});if(!snap.exists){mfV2SetStatus('No published cloud baseline is available yet.',true);return false;}
-          const meta=snap.data();
-          if(meta.ownerUid!==uid||!meta.stateFingerprint||!meta.shell||meta.syncWriting)throw Error('Cloud version is not ready for verification. Local records retained.');
+          let snap=serverSnapshot;
+          if(!snap){
+            try{snap=await root.get({source:'server'});}
+            catch(e){
+              // Brand-new cloud namespace: strict rules may reject a read of a missing
+              // document. The existing owner-safe helper creates the empty root once.
+              if(e?.code!=='permission-denied'||!mfFirebaseUser)throw e;
+              snap=await mfV2GetRootServer();
+            }
+          }
+          if(!snap.exists){mfV2SetStatus('No published cloud baseline is available yet.',true);return false;}
+          const meta=snap.data()||{};
+          if(meta.ownerUid!==uid)throw Error('Cloud version is not ready for verification. Local records retained.');
+          if(!meta.stateFingerprint&&!meta.shell&&!meta.syncWriting){mfV2SetStatus('No published cloud baseline is available yet.',true);return false;}
+          if(!meta.stateFingerprint||!meta.shell||meta.syncWriting)throw Error('Cloud version is not ready for verification. Local records retained.');
           let candidate;
           try{candidate=await mfSyncRead(root,meta,uid);}
           catch(err){
@@ -5529,6 +5805,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             mfSyncAgain=true;mfV2SetStatus('Newer changes awaiting cloud confirmation. Keep this tab open.',true);return true;
           }
           mfV2ClearDirty();mfV2ClearPendingDirty(mfV2PendingDirtySnapshot());
+          try{if(!mfFirebaseListenerUnsub && window.mfFirebaseInitialSyncReady)startFirebaseListener();}catch(e){}
           mfV2SetStatus('Verified cloud version '+version+' published · available to your other device');return true;
         }
 
@@ -5633,7 +5910,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             if(mfSyncAgain && !mfQuotaWait()){mfSyncAgain=false;clearTimeout(mfSyncRetry);mfSyncRetry=setTimeout(()=>mfV2Reconcile('queued').catch(()=>{}),0);}
           }
         }
-        function scheduleFirebasePush(){clearTimeout(mfFirebasePushTimer);mfV2MarkDirty();mfV2SetStatus('Saved on this device · waiting for cloud confirmation. Keep this tab open.',true);mfFirebasePushTimer=setTimeout(()=>mfV2Reconcile('scheduled').catch(e=>mfV2SetStatus(mfV2Error(e,'Automatic sync'),true)),600);}
+        function scheduleFirebasePush(){clearTimeout(mfFirebasePushTimer);mfV2MarkDirty();mfV2SetStatus('Saved on this device · waiting for cloud confirmation. Keep this tab open.',true);mfFirebasePushTimer=setTimeout(()=>mfV2Reconcile('scheduled').catch(e=>mfV2SetStatus(mfV2Error(e,'Automatic sync'),true)),180);}
         async function pushStateToFirebase(silent=false){
           const retry=!silent && mfDbReady && mfV2LocalStateReady && mfFirebaseUser && mfQuotaPaused() && localStorage.getItem('MF_CLEAR_ALL_DATA_PENDING')!=='1';
           if(retry && (mfCleanSyncBusy || !mfQuotaManualRetry()))return false;
@@ -5669,6 +5946,7 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
           if(mfFirebaseListenerUnsub){try{mfFirebaseListenerUnsub();}catch(e){}mfFirebaseListenerUnsub=null;}
           mfFirebaseListenerKey=key;
           mfFirebaseListenerUnsub=mfV2Root().onSnapshot({includeMetadataChanges:true},snap=>{
+            mfFirebaseListenerDeniedRetries=0;
             if(key!==mfSyncTarget())return;
             if(window.mfFirebaseInitialSyncReady!==true||!snap.exists)return;
             const cloud=snap.data()||{};if(cloud.ownerUid&&cloud.ownerUid!==mfFirebaseUser.uid)return;
@@ -5678,7 +5956,16 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
           },err=>{
             if(key!==mfSyncTarget())return;
             mfFirebaseListenerUnsub=null;mfFirebaseListenerKey='';mfV2SetStatus(mfV2Error(err,'Secure realtime listener'),true);
-            if(!mfQuotaError(err) && err?.code!=='permission-denied')setTimeout(()=>{if(mfFirebaseUser)startFirebaseListener();},15000);
+            if(!mfQuotaError(err)){
+              if(err?.code==='permission-denied'){
+                // A brand-new cloud root can reject the first listener read. Retry a
+                // limited number of times after the owner root has been created.
+                if(mfFirebaseListenerDeniedRetries<2){
+                  mfFirebaseListenerDeniedRetries++;
+                  setTimeout(()=>{if(mfFirebaseUser && mfV2LocalStateReady && mfDbReady)startFirebaseListener();},2500);
+                }
+              }else setTimeout(()=>{if(mfFirebaseUser)startFirebaseListener();},15000);
+            }
           });
         }
         async function initFirebaseSync(cfg,syncCode,showAlerts=false){
@@ -8624,6 +8911,8 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
                 <button class="btn-foreclose-sm" onclick="openForecloseModal('${id}')"><i class="fa-solid fa-handshake"></i> Foreclose</button>
                 <button class="legacy-emi-btn green" onclick="openBulkEmiModal('${id}','ALL')"><i class="fa-solid fa-bolt"></i> Collect All EMIs</button>
                 <button class="legacy-emi-btn blue" onclick="openBulkEmiModal('${id}','MANUAL')"><i class="fa-solid fa-list-check"></i> Select / Range Due Dates</button>
+                <button class="legacy-emi-btn teal" onclick="openRangeEmiModal('${id}')"><i class="fa-solid fa-calendar-days"></i> Range EMI</button>
+                <button class="legacy-emi-btn navy" onclick="openLumpSumModal('${id}')"><i class="fa-solid fa-plus"></i> Lump Sum Payment</button>
                 ${view.maturity&&mfIsoToday()>mfIsoFromLocalDate(view.maturity)?`<button class="btn-collect-sm" style="background:#92400e;" onclick="openPostMaturitySettlementModal('${id}')"><i class="fa-solid fa-file-signature"></i> Settle After Maturity</button>`:''}
                 <button class="btn-edit-sm" onclick="openEditClientModal('${id}')"><i class="fa-solid fa-pen"></i> Edit</button>
             </div>`;
@@ -11190,6 +11479,286 @@ button.mf-summary-kpi:hover{border-color:rgba(56,189,248,.65);transform:translat
             if(typeof renderUpcomingEmiSchedule==='function') renderUpcomingEmiSchedule();
             if(document.getElementById('passbook-select')?.value===loan.id && typeof renderPassbookDetail==='function') renderPassbookDetail();
         }
+
+        // ================= RANGE EMI & LUMP SUM PAYMENT =================
+        // Range EMI and Lump Sum Payment both post through addPartialPayment(), the same
+        // pending queue used by Partial / Advance. The queue is consumed oldest unpaid EMI
+        // first, so outstanding balance, principal / interest split, payment-source metadata,
+        // reports and the customer statement stay fully consistent with the rest of the book.
+        function mfRuRound2(v){ return Math.round((Number(v)||0)*100)/100; }
+        function mfRuMoney(v){ return '₹'+Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2}); }
+        function mfRuLoan(idField){
+            const id=document.getElementById(idField)?.value;
+            return state.loans.find(l=>l.id===id)||null;
+        }
+        function mfRuFillCustomer(loan,prefix){
+            const prod=state.products[loan.product]||{};
+            document.getElementById(prefix+'-emi-name').innerText=loan.name||'-';
+            document.getElementById(prefix+'-emi-sub').innerText=`${prod.name||'Loan'} · ${mfLoanOperationalStatus(loan)}`;
+            document.getElementById(prefix+'-emi-id').innerText=loan.id||'-';
+            document.getElementById(prefix+'-emi-avatar').innerText=String(loan.name||'?').trim().charAt(0).toUpperCase()||'?';
+        }
+        function mfRuPreparePaymentMode(prefix){
+            document.getElementById(prefix+'-emi-payment-mode').value='Cash';
+            if(typeof window.mfPMInitPanels==='function') window.mfPMInitPanels();
+            if(typeof window.mfPMResetInline==='function') window.mfPMResetInline(prefix+'-emi-payment-mode');
+        }
+        function mfRuNoteMeta(meta,note){
+            const text=String(note||'').trim();
+            if(!meta||!text) return meta;
+            const existing=String(meta.narration||'').trim();
+            return {...meta,narration:existing?`${existing} · ${text}`:text};
+        }
+        function mfRuUpdateMixedHelp(prefix){
+            const help=document.getElementById(prefix+'-emi-mixed-help');
+            const mode=String(document.getElementById(prefix+'-emi-payment-mode')?.value||'Cash').toLowerCase();
+            if(help) help.style.display=(mode.includes('mixed')||mode.includes('both'))?'block':'none';
+        }
+        function mfRuToggleReview(prefix){
+            const box=document.getElementById(prefix+'-review'), btn=document.getElementById(prefix+'-review-toggle');
+            if(!box||!btn) return;
+            const show=box.style.display==='none';
+            box.style.display=show?'grid':'none';
+            btn.setAttribute('aria-expanded',show?'true':'false');
+            btn.textContent=(show?'▾':'▸')+' '+btn.textContent.replace(/^[▾▸]\s*/,'');
+        }
+        // Simulates the real pending-queue order (oldest unpaid EMI first) for previews only.
+        function mfRuAllocateFifo(loan, rows, newAmount){
+            const EPS=0.005;
+            let creditLeft=Math.max(0,mfRuRound2(getLoanPartialSum(loan)));
+            let newLeft=mfRuRound2(newAmount);
+            const items=[];
+            (rows||[]).forEach(r=>{
+                const due=Math.max(0,mfRuRound2(r.totalDue ?? r.emi));
+                const creditUsed=Math.min(due,creditLeft);
+                creditLeft=mfRuRound2(creditLeft-creditUsed);
+                const afterCredit=Math.max(0,mfRuRound2(due-creditUsed));
+                const fromNew=Math.min(afterCredit,newLeft);
+                newLeft=mfRuRound2(newLeft-fromNew);
+                const covered=mfRuRound2(creditUsed+fromNew);
+                const fullyPaid=due<=0 || covered>=due-EPS;
+                items.push({no:r.no,dueDate:r.dueDate,totalDue:due,creditUsed:mfRuRound2(creditUsed),fromNew:mfRuRound2(fromNew),fullyPaid,balanceLeft:fullyPaid?0:Math.max(0,mfRuRound2(due-covered))});
+            });
+            return {items};
+        }
+        function mfRuConfirmDuplicateReceipt(loan,payDate,amount){
+            const dupes=mfFindDuplicateReceipt(loan,payDate,amount);
+            if(!dupes.length) return true;
+            return confirm(`A receipt of ${mfRuMoney(amount)} dated ${payDate} is already recorded on ${loan.id}:\n\n• ${dupes.join('\n• ')}\n\nIf this is a separate collection, press OK. Cancel = go back and check the passbook first.`);
+        }
+        function mfRuAfterCollection(loan,modalId){
+            closeModal(modalId);
+            persist();
+            renderFeed();
+            if(typeof renderUpcomingEmiSchedule==='function') renderUpcomingEmiSchedule();
+            if(document.getElementById('passbook-select')?.value===loan.id && typeof renderPassbookDetail==='function') renderPassbookDetail();
+        }
+
+        // ----- Range EMI -----
+        function getRangeEmiSelection(){
+            const loan=mfRuLoan('range-emi-loan-id');
+            if(!loan) return {ok:false,reason:'Loan account not found.'};
+            const unpaid=mfLoanScheduleRows(loan).filter(r=>!r.paid);
+            if(!unpaid.length) return {ok:false,reason:'All contractual EMIs are already recorded.'};
+            const from=document.getElementById('range-emi-from')?.value||'';
+            const through=document.getElementById('range-emi-through')?.value||'';
+            const iso=/^\d{4}-\d{2}-\d{2}$/;
+            if(!iso.test(from)||!iso.test(through)) return {ok:false,reason:'Choose both From and Through due dates.'};
+            if(from>through) return {ok:false,reason:'From date must be on or before Through date.'};
+            const first=unpaid[0];
+            if(through<first.dueDate) return {ok:false,reason:`No unpaid EMI is due through ${formatToIndianDate(through)}. The oldest unpaid EMI is due on ${formatToIndianDate(first.dueDate)}.`};
+            // Collection must start from the oldest unpaid EMI, so earlier unpaid EMIs are included.
+            const rows=unpaid.filter(r=>r.dueDate<=through);
+            const total=mfRuRound2(rows.reduce((s,r)=>s+(Number(r.totalDue??r.emi)||0),0));
+            const credit=Math.max(0,mfRuRound2(getLoanPartialSum(loan)));
+            const toCollect=Math.max(0,Math.min(total,mfRuRound2(total-credit)));
+            return {ok:true,rows,credit,toCollect,earlierIncluded:from>first.dueDate,firstUnpaidDue:first.dueDate};
+        }
+        function openRangeEmiModal(id){
+            const loan=state.loans.find(l=>l.id===id);
+            if(!loan) return;
+            if(loan.foreclosed || loan.postMaturitySettlement){ alert('This loan account is already closed or settled. Collection is not allowed.'); return; }
+            const unpaid=mfLoanScheduleRows(loan).filter(r=>!r.paid);
+            if(!unpaid.length){ alert('All contractual EMIs are already recorded for this loan.'); return; }
+            document.getElementById('range-emi-loan-id').value=id;
+            mfRuFillCustomer(loan,'range');
+            document.getElementById('range-emi-from').value=unpaid[0].dueDate;
+            document.getElementById('range-emi-through').value=unpaid[0].dueDate;
+            document.getElementById('range-emi-pay-date').value=mfIsoToday();
+            document.getElementById('range-emi-note').value='';
+            mfRuPreparePaymentMode('range');
+            document.getElementById('range-emi-review').style.display='grid';
+            updateRangeEmiPreview();
+            document.getElementById('modal-range-emi').classList.add('active');
+        }
+        function rangeEmiQuick(kind){
+            const loan=mfRuLoan('range-emi-loan-id'); if(!loan) return;
+            const unpaid=mfLoanScheduleRows(loan).filter(r=>!r.paid);
+            if(!unpaid.length) return;
+            const first=unpaid[0];
+            let through=first.dueDate;
+            if(kind==='NEXT10'){ through=unpaid[Math.min(9,unpaid.length-1)].dueDate; }
+            else if(kind==='TODAY'){
+                const today=mfIsoToday();
+                const dueRows=unpaid.filter(r=>r.dueDate<=today);
+                if(!dueRows.length){ alert('No unpaid EMI is due on or before today.'); return; }
+                through=dueRows[dueRows.length-1].dueDate;
+            }else{ through=unpaid[unpaid.length-1].dueDate; }
+            document.getElementById('range-emi-from').value=first.dueDate;
+            document.getElementById('range-emi-through').value=through;
+            updateRangeEmiPreview();
+        }
+        function updateRangeEmiPreview(){
+            const loan=mfRuLoan('range-emi-loan-id'); if(!loan) return;
+            mfRuUpdateMixedHelp('range');
+            if(typeof window.mfPMRefreshMixedSummary==='function') window.mfPMRefreshMixedSummary('range-emi-payment-mode');
+            const unpaid=mfLoanScheduleRows(loan).filter(r=>!r.paid);
+            const metaEl=document.getElementById('range-emi-schedule-meta');
+            if(metaEl) metaEl.textContent=unpaid.length?`Next unpaid ${formatToIndianDate(unpaid[0].dueDate)} · Last scheduled ${formatToIndianDate(unpaid[unpaid.length-1].dueDate)}`:'All contractual EMIs are recorded.';
+            const summary=document.getElementById('range-emi-summary');
+            const review=document.getElementById('range-emi-review');
+            const toggle=document.getElementById('range-emi-review-toggle');
+            const save=document.getElementById('range-emi-save-btn');
+            const sel=getRangeEmiSelection();
+            if(!sel.ok){
+                summary.innerHTML=`<div class="mf-ru-empty">${financeEsc(sel.reason||'Select a valid due-date range.')}</div>`;
+                review.innerHTML='';
+                if(toggle) toggle.textContent='▾ Review installments (0)';
+                save.textContent='Save collection'; save.disabled=true;
+                return;
+            }
+            const validPayDate=/^\d{4}-\d{2}-\d{2}$/.test(document.getElementById('range-emi-pay-date')?.value||'');
+            const sim=mfRuAllocateFifo(loan,sel.rows,sel.toCollect);
+            const principal=mfRuRound2(sel.rows.reduce((s,r)=>s+(Number(r.principal)||0),0));
+            const interest=mfRuRound2(sel.rows.reduce((s,r)=>s+(Number(r.interest)||0),0));
+            const preEmi=mfRuRound2(sel.rows.reduce((s,r)=>s+(Number(r.preEmiInterest)||0),0));
+            const pending=Math.max(0,mfRuRound2(getLoanPending(loan)));
+            const afterEntry=Math.max(0,mfRuRound2(pending-sel.toCollect));
+            summary.innerHTML=`
+                <div class="mf-ru-count">${sel.rows.length} EMI${sel.rows.length===1?'':'s'} · To collect</div>
+                <div class="mf-ru-total">${mfRuMoney(sel.toCollect)}</div>
+                <div class="mf-ru-split">
+                    <div><span>Principal</span><b>${mfRuMoney(principal)}</b></div>
+                    <div><span>Interest${preEmi>0?' (incl. Pre-EMI)':''}</span><b>${mfRuMoney(mfRuRound2(interest+preEmi))}</b></div>
+                    <div><span>Due dates</span><b>${formatToIndianDate(sel.rows[0].dueDate)} → ${formatToIndianDate(sel.rows[sel.rows.length-1].dueDate)}</b></div>
+                </div>
+                ${sel.credit>0?`<div class="mf-ru-avail"><span>Partial already collected (adjusted)</span><b>${mfRuMoney(sel.credit)}</b></div>`:''}
+                <div class="mf-ru-avail"><span>Available after this entry</span><b>${mfRuMoney(afterEntry)}</b></div>
+                ${sel.earlierIncluded?`<div class="mf-ru-warn">Earlier unpaid EMI(s) from ${formatToIndianDate(sel.firstUnpaidDue)} are included. Collection must start from the oldest unpaid EMI so the ledger stays continuous.</div>`:''}
+            `;
+            review.innerHTML=sim.items.map(it=>{
+                const sub=it.creditUsed>0?`${mfRuMoney(it.creditUsed)} already collected · ${mfRuMoney(it.fromNew)} now`:'Full EMI balance';
+                return `<div class="mf-ru-review-row"><div><b>EMI #${it.no}</b> · ${formatToIndianDate(it.dueDate)}<small>${sub}</small></div><span class="mf-ru-amt">${mfRuMoney(it.totalDue)}</span></div>`;
+            }).join('');
+            if(toggle) toggle.textContent=`▾ Review installments (${sel.rows.length})`;
+            if(sel.toCollect>0){
+                save.disabled=!validPayDate;
+                save.textContent=validPayDate?`Save collection · ${mfRuMoney(sel.toCollect)}`:'Choose a payment date';
+            }else{
+                save.disabled=true; save.textContent='Nothing left to collect';
+            }
+        }
+        function confirmRangeEmiCollection(){
+            const loan=mfRuLoan('range-emi-loan-id');
+            const prod=loan?state.products[loan.product]:null;
+            if(!loan||!prod){ alert('Loan account or product not found.'); return; }
+            if(loan.foreclosed || loan.postMaturitySettlement){ alert('This loan account is already closed or settled. Collection is not allowed.'); return; }
+            const sel=getRangeEmiSelection();
+            if(!sel.ok){ alert(sel.reason||'Select a valid due-date range.'); return; }
+            const payDate=document.getElementById('range-emi-pay-date')?.value||'';
+            if(!/^\d{4}-\d{2}-\d{2}$/.test(payDate)){ alert('Choose a valid payment date.'); return; }
+            const amount=mfRuRound2(sel.toCollect);
+            if(!(amount>0)){ alert('Nothing is left to collect for this range.'); return; }
+            const pending=Math.max(0,mfRuRound2(getLoanPending(loan)));
+            if(amount-pending>0.005){ alert('Selected EMIs exceed the remaining balance. Refresh the list and try again.'); return; }
+            const mode=document.getElementById('range-emi-payment-mode')?.value||'Cash';
+            const sourceResult=mfPMReadInlineMeta('range-emi-payment-mode',amount,mode,'IN');
+            if(!sourceResult.ok) return;
+            const meta=mfRuNoteMeta(sourceResult.meta, document.getElementById('range-emi-note')?.value);
+            if(!mfRuConfirmDuplicateReceipt(loan,payDate,amount)) return;
+            addPartialPayment(loan.id, amount, payDate, mode, 0, 'NOW', meta);
+            mfRuAfterCollection(loan,'modal-range-emi');
+        }
+
+        // ----- Lump Sum Payment -----
+        function openLumpSumModal(id){
+            const loan=state.loans.find(l=>l.id===id);
+            if(!loan) return;
+            const pending=Math.max(0,mfRuRound2(getLoanPending(loan)));
+            if(!(pending>0.005)){ alert('This loan account has no remaining balance to collect.'); return; }
+            document.getElementById('lump-emi-loan-id').value=id;
+            mfRuFillCustomer(loan,'lump');
+            document.getElementById('lump-emi-available').innerText=mfRuMoney(pending);
+            document.getElementById('lump-emi-amount').value='';
+            document.getElementById('lump-emi-pay-date').value=mfIsoToday();
+            document.getElementById('lump-emi-note').value='';
+            mfRuPreparePaymentMode('lump');
+            document.getElementById('lump-emi-review').style.display='grid';
+            updateLumpSumPreview();
+            document.getElementById('modal-lump-sum').classList.add('active');
+        }
+        function updateLumpSumPreview(){
+            const loan=mfRuLoan('lump-emi-loan-id'); if(!loan) return;
+            mfRuUpdateMixedHelp('lump');
+            if(typeof window.mfPMRefreshMixedSummary==='function') window.mfPMRefreshMixedSummary('lump-emi-payment-mode');
+            const pending=Math.max(0,mfRuRound2(getLoanPending(loan)));
+            document.getElementById('lump-emi-available').innerText=mfRuMoney(pending);
+            const amount=mfRuRound2(parseFloat(document.getElementById('lump-emi-amount')?.value));
+            const validPayDate=/^\d{4}-\d{2}-\d{2}$/.test(document.getElementById('lump-emi-pay-date')?.value||'');
+            const save=document.getElementById('lump-emi-save-btn');
+            const review=document.getElementById('lump-emi-review');
+            const toggle=document.getElementById('lump-emi-review-toggle');
+            if(!(amount>0)){
+                review.innerHTML='<div class="mf-ru-empty">Enter the amount to review the EMI split before saving.</div>';
+                toggle.textContent='▾ Payment allocation';
+                save.textContent='Save collection'; save.disabled=true;
+                return;
+            }
+            if(amount-pending>0.005){
+                review.innerHTML=`<div class="mf-ru-error">Amount exceeds the available balance of ${mfRuMoney(pending)}. Enter ${mfRuMoney(pending)} or less.</div>`;
+                toggle.textContent='▾ Payment allocation';
+                save.textContent='Save collection'; save.disabled=true;
+                return;
+            }
+            const unpaid=mfLoanScheduleRows(loan).filter(r=>!r.paid);
+            const sim=mfRuAllocateFifo(loan,unpaid,amount);
+            const active=sim.items.filter(it=>it.fromNew>0.005||it.creditUsed>0.005);
+            review.innerHTML=active.length?active.map(it=>{
+                let sub='';
+                if(it.creditUsed>0 && it.fromNew>0) sub=`${mfRuMoney(it.creditUsed)} already collected · ${mfRuMoney(it.fromNew)} from this payment · EMI cleared`;
+                else if(it.fromNew>0 && it.fullyPaid) sub='Full EMI from this payment';
+                else if(it.fromNew>0) sub=`Part payment · ${mfRuMoney(it.balanceLeft)} still due after this entry (saved as partial / advance credit)`;
+                else sub=`${mfRuMoney(it.creditUsed)} already collected`;
+                return `<div class="mf-ru-review-row"><div><b>EMI #${it.no}</b> · ${formatToIndianDate(it.dueDate)}<small>${sub}</small></div><span class="mf-ru-amt">${mfRuMoney(it.fromNew>0?it.fromNew:it.creditUsed)}</span></div>`;
+            }).join(''):'<div class="mf-ru-empty">No unpaid EMI to allocate this amount.</div>';
+            const allocated=mfRuRound2(sim.items.reduce((s,it)=>s+it.fromNew,0));
+            const afterEntry=Math.max(0,mfRuRound2(pending-amount));
+            review.innerHTML+=`<div class="mf-ru-meta" style="padding:2px 2px 0;">Allocated from this payment ${mfRuMoney(allocated)} · Available after this entry ${mfRuMoney(afterEntry)}</div>`;
+            toggle.textContent=`▾ Payment allocation (${active.length} EMI${active.length===1?'':'s'})`;
+            if(!validPayDate){ save.disabled=true; save.textContent='Choose a payment date'; }
+            else{ save.disabled=false; save.textContent=`Save collection · ${mfRuMoney(amount)}`; }
+        }
+        function confirmLumpSumCollection(){
+            const loan=mfRuLoan('lump-emi-loan-id');
+            const prod=loan?state.products[loan.product]:null;
+            if(!loan||!prod){ alert('Loan account or product not found.'); return; }
+            if(loan.foreclosed || loan.postMaturitySettlement){ alert('This loan account is already closed or settled. Collection is not allowed.'); return; }
+            const pending=Math.max(0,mfRuRound2(getLoanPending(loan)));
+            if(!(pending>0.005)){ alert('This loan account has no remaining balance to collect.'); return; }
+            const amount=mfRuRound2(parseFloat(document.getElementById('lump-emi-amount')?.value));
+            if(!(amount>0)){ alert('Enter an amount greater than 0.'); return; }
+            if(amount-pending>0.005){ alert(`Amount exceeds the available balance of ${mfRuMoney(pending)}. Enter ${mfRuMoney(pending)} or less.`); return; }
+            const payDate=document.getElementById('lump-emi-pay-date')?.value||'';
+            if(!/^\d{4}-\d{2}-\d{2}$/.test(payDate)){ alert('Choose a valid payment date.'); return; }
+            const mode=document.getElementById('lump-emi-payment-mode')?.value||'Cash';
+            const sourceResult=mfPMReadInlineMeta('lump-emi-payment-mode',amount,mode,'IN');
+            if(!sourceResult.ok) return;
+            const meta=mfRuNoteMeta(sourceResult.meta, document.getElementById('lump-emi-note')?.value);
+            if(!mfRuConfirmDuplicateReceipt(loan,payDate,amount)) return;
+            addPartialPayment(loan.id, amount, payDate, mode, 0, 'NOW', meta);
+            mfRuAfterCollection(loan,'modal-lump-sum');
+        }
+        // ================= END RANGE EMI & LUMP SUM PAYMENT =================
 
         // Collect Modal with Dual Dates
         let currentCollectSuggestedPenalty = 0;
@@ -17597,10 +18166,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if(key==='amount'){
       updateMixedAllocationSummary(prefix);
       if(prefix==='bulk-emi-payment-mode' && typeof updateBulkEmiPreview==='function') updateBulkEmiPreview();
+      if(prefix==='range-emi-payment-mode' && typeof updateRangeEmiPreview==='function') updateRangeEmiPreview();
+      if(prefix==='lump-emi-payment-mode' && typeof updateLumpSumPreview==='function') updateLumpSumPreview();
       return;
     }
     renderMixedRows(prefix);
   };
+  window.mfPMRefreshMixedSummary=function(prefix){ensure();updateMixedAllocationSummary(prefix);};
   function updateMixedAllocationSummary(prefix){
     const rows=mixedDraft[prefix]||[];
     const total=rows.reduce((n,r)=>n+(Number(r.amount)||0),0);
@@ -17610,6 +18182,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if(prefix==='bulk-emi-payment-mode' && typeof getSelectedBulkEmis==='function'){
       const selected=getSelectedBulkEmis();
       expected=selected.reduce((n,r)=>n+(Number(r.totalDue??r.emi)||0),0);
+    }
+    else if(prefix==='range-emi-payment-mode' && typeof getRangeEmiSelection==='function'){
+      const rangeSel=getRangeEmiSelection();
+      expected=rangeSel.ok?rangeSel.toCollect:null;
+    }
+    else if(prefix==='lump-emi-payment-mode'){
+      const lumpAmtEl=$('lump-emi-amount');
+      expected=Math.max(0,Number(lumpAmtEl?.value)||0);
     }
     if(expected===null){
       status.textContent=`${rows.filter(r=>(Number(r.amount)||0)>0).length} positive component(s) · Enter the actual amount received for each method.`;
@@ -17668,7 +18248,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   };
 
   window.mfPMInitPanels=function(){
-    ['fc-disbursal-mode','ps-mode','ex-mode','lp-mode','pay-mode','rp-mode','fc-s-mode','pm-mode','bulk-emi-payment-mode'].forEach(id=>addPanel($(id)));
+    ['fc-disbursal-mode','ps-mode','ex-mode','lp-mode','pay-mode','rp-mode','fc-s-mode','pm-mode','bulk-emi-payment-mode','range-emi-payment-mode','lump-emi-payment-mode'].forEach(id=>addPanel($(id)));
     document.querySelectorAll('select.bulk-emi-row-mode[id]').forEach(addPanel);
     refreshAllInlineSources();
   };
