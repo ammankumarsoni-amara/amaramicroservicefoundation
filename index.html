@@ -2896,6 +2896,93 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
  @media(max-height:540px),(max-width:359px){.main-wrap .tab-scroll-wrapper,body .top-header{position:relative!important;top:auto!important}}
 }
 </style>
+<style id="mf-responsive-workspace">
+@media screen{
+ .main-wrap>.kpi-grid{align-items:stretch}
+ .main-wrap>.kpi-grid>.kpi-card:not(.full-width){display:flex;flex-direction:column;gap:4px}
+ .main-wrap>.kpi-grid>.kpi-card:not(.full-width)>.kpi-sub{margin-top:auto;padding-top:3px}
+ .main-wrap>.kpi-grid>.full-width>div:first-child{gap:12px;flex-wrap:wrap}
+ .main-wrap>.kpi-grid>.full-width>div:first-child>div:first-child{flex:1 1 210px;min-width:0}
+ .main-wrap>.kpi-grid>.full-width>div:first-child>div:last-child{line-height:1.75;max-width:100%}
+ .main-wrap .kpi-val.mf-fit-amount{font-size:var(--amount-size)!important;white-space:nowrap!important;overflow-wrap:normal!important}
+ .main-wrap .kpi-val.mf-wide-amount{overflow-x:auto!important;white-space:nowrap!important;scrollbar-width:thin}
+ .main-wrap .kpi-clickable:focus-visible,.modal-overlay button:focus-visible{outline:2px solid var(--mf-brand,#60a5fa);outline-offset:-3px}
+ .main-wrap .tab-shell .tab-btn.active{box-shadow:inset 0 -3px 0 currentColor!important}
+ .main-wrap :is(.table-wrap,.finance-table-wrap,.loan-master-table-wrap){scrollbar-width:thin;scroll-padding:8px}
+ .modal-overlay.active{overscroll-behavior:contain}
+ .modal-overlay.active .modal-card :is(input,textarea,select){scroll-margin-block:64px 28px}
+ @media(max-width:700px){
+  .modal-overlay.active.mf-keyboard{top:var(--mf-visual-top)!important;bottom:auto!important;height:var(--mf-visual-height)!important}
+  .modal-overlay.active.mf-keyboard>.modal-card{max-height:calc(var(--mf-visual-height) - 6px)!important}
+  .main-wrap>.kpi-grid>.kpi-card{padding:12px 10px;line-height:1.35}
+  .main-wrap>.kpi-grid>.kpi-card>.kpi-label{line-height:1.35}
+  .main-wrap .client-card .btn-edit-sm,.modal-card button[type="submit"]{min-height:42px}
+ }
+ @media(max-width:359px){.main-wrap>.kpi-grid{grid-template-columns:minmax(0,1fr)!important}}
+ @media(prefers-reduced-motion:reduce){.main-wrap *,.modal-card *{transition:none!important;animation:none!important}}
+}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+ const root=document.querySelector('.main-wrap');
+ if(!root)return;
+ const groups=[...root.querySelectorAll(':scope > .kpi-grid,.borrow-summary')];
+ let frame=0;
+ function fit(){
+    frame=0;
+    const cells=groups.flatMap(g=>Array.from(g.querySelectorAll('.kpi-val')));
+    cells.forEach(c=>{c.classList.remove('mf-fit-amount','mf-wide-amount');c.style.removeProperty('--amount-size')});
+    const measurements=cells.filter(c=>c.clientWidth && c.firstChild && !c.children.length).map(c=>{
+        const range=document.createRange();range.selectNodeContents(c);
+        const width=Array.from(range.getClientRects()).reduce((sum,r)=>sum+r.width,0);
+        return {c,width,space:c.clientWidth,size:parseFloat(getComputedStyle(c).fontSize)};
+    });
+    for(const {c,width,space,size} of measurements){
+        if(width<=space-1)continue;
+        const next=Math.max(Math.min(13,size),Math.floor(size*(space-3)/width*10)/10);
+        c.style.setProperty('--amount-size',next+'px');c.classList.add('mf-fit-amount');
+        if(width*next/size>space-2)c.classList.add('mf-wide-amount');
+    }
+ }
+ const queue=()=>{if(!frame)frame=requestAnimationFrame(fit)};
+ const watch=new MutationObserver(queue);
+ for(const g of groups)watch.observe(g,{childList:true,characterData:true,subtree:true});
+ const panel=document.getElementById('tab-borrowings');
+ if(panel)watch.observe(panel,{attributes:true,attributeFilter:['style']});
+ watch.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+ window.addEventListener('resize',queue,{passive:true});
+ if(document.fonts)document.fonts.ready.then(queue);
+ queue();
+ for(const card of root.querySelectorAll('.kpi-clickable[onclick]')){
+    if(card.matches('button,a')||card.querySelector('button,input,select,a'))continue;
+    card.tabIndex=0;card.setAttribute('role','button');
+    card.addEventListener('keydown',e=>{
+        if(e.target===card && (e.key==='Enter'||e.key===' ')){e.preventDefault();if(!e.repeat)card.click()}
+    });
+ }
+ const vv=window.visualViewport;
+ if(!vv)return;
+ let previous=null,scheduled=0;
+ function adjust(){
+    scheduled=0;
+    const field=document.activeElement;
+    const box=field?.matches('input,textarea,select') && window.innerWidth<=700 && vv.scale===1 && window.innerHeight-vv.height>90 ? field.closest('.modal-overlay.active'):null;
+    if(previous && previous!==box)previous.classList.remove('mf-keyboard');
+    previous=box;
+    if(!box)return;
+    box.style.setProperty('--mf-visual-top',vv.offsetTop+'px');
+    box.style.setProperty('--mf-visual-height',vv.height+'px');
+    box.classList.add('mf-keyboard');
+    const card=field.closest('.modal-card');
+    if(!card)return;
+    const bounds=card.getBoundingClientRect(),f=field.getBoundingClientRect();
+    if(f.bottom>bounds.bottom-24 || f.top<bounds.top+54)
+       card.scrollTop+=f.top-bounds.top-Math.max(12,(bounds.height-f.height)/2);
+ }
+ const update=()=>{if(!scheduled)scheduled=requestAnimationFrame(adjust)};
+ vv.addEventListener('resize',update);document.addEventListener('focusin',update);document.addEventListener('focusout',update);
+},{once:true});
+</script>
 </head>
 <body>
 <div id="app-lock-overlay" aria-modal="true" role="dialog" aria-label="App Lock">
@@ -4547,7 +4634,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
             const totalOutstanding=rows.reduce((sum,x)=>sum+Math.max(0,Number(getLoanPending(x))||0),0);
             const totalCollected=rows.reduce((sum,loan)=>sum+mfCustomerPaidToAccount(loan),0);
             summary.innerHTML=`<div class="statement-box" style="padding:12px;border-radius:12px;"><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:center;"><div><b style="font-size:.95rem;color:#fff;">${financeEsc(loan.name||'-')}</b><div style="font-size:.68rem;color:#94a3b8;">${rows.length} loan account(s) · ${active} active</div></div><div style="font-size:.76rem;color:#93c5fd;font-weight:800;">Sanctioned<br>₹${totalAmount.toLocaleString('en-IN')}</div><div style="font-size:.76rem;color:#34d399;font-weight:800;">Collected<br>₹${totalCollected.toLocaleString('en-IN')}</div><div style="font-size:.76rem;color:${totalOutstanding>0?'#fbbf24':'#34d399'};font-weight:800;">Outstanding<br>₹${totalOutstanding.toLocaleString('en-IN')}</div></div></div>`;
-            body.innerHTML=`<div class="mf-loan-history-grid">${rows.map((l,i)=>{const p=state.products?.[l.product]||{};return `<div class="mf-loan-history-card"><div style="display:flex;justify-content:space-between;gap:5px;align-items:center;"><span class="mf-loan-type-badge">${mfLoanTypeLabel(l)}</span><b style="font-size:.7rem;color:#93c5fd;">${financeEsc(l.id)}</b></div><div class="value" style="margin-top:7px;">${financeEsc(p.name||l.product||'-')}</div><div class="muted" style="margin-top:4px;">Disbursal</div><div class="value">${formatToIndianDate(l.disbursalDate)}</div><div class="muted" style="margin-top:4px;">Amount · Status</div><div class="value">₹${Number(p.amount||0).toLocaleString('en-IN')} · ${mfLoanStatusLabel(l)}</div><div class="muted" style="margin-top:4px;">Customer Mobile(s)</div><div class="value">${financeEsc(mfContactText(l.phone,l.phone2))}</div><div class="muted" style="margin-top:4px;">Guarantor</div><div class="value">${financeEsc(l.guarantorName||'-')}${mfGuarantorContactText(l)?` · ${financeEsc(mfGuarantorContactText(l))}`:''}</div><div style="margin-top:7px;display:flex;gap:5px;flex-wrap:wrap;"><button class="btn-edit-sm" onclick="selectPassbookLoan('${l.id}');closeModal('modal-customer-history');">Open Loan</button></div></div>`;}).join('')}</div>`;
+            body.innerHTML=`<div class="mf-loan-history-grid">${rows.map((l,i)=>{const p=state.products?.[l.product]||{};return `<div class="mf-loan-history-card"><div style="display:flex;justify-content:space-between;gap:5px;align-items:center;"><span class="mf-loan-type-badge">${mfLoanTypeLabel(l)}</span><b style="font-size:.7rem;color:#93c5fd;">${financeEsc(l.id)}</b></div><div class="value" style="margin-top:7px;">${financeEsc(p.name||l.product||'-')}</div><div class="muted" style="margin-top:4px;">Disbursal</div><div class="value">${formatToIndianDate(l.disbursalDate)}</div><div class="muted" style="margin-top:4px;">Amount · Status</div><div class="value">₹${Number(p.amount||0).toLocaleString('en-IN')} · ${mfLoanStatusLabel(l)}</div><div class="muted" style="margin-top:4px;">Customer Mobile(s)</div><div class="value">${financeEsc(mfContactText(l.phone,l.phone2))}</div><div class="muted" style="margin-top:4px;">Guarantor</div><div class="value">${financeEsc(l.guarantorName||'-')}${mfGuarantorContactText(l)?` · ${financeEsc(mfGuarantorContactText(l))}`:''}</div><div style="margin-top:7px;display:flex;gap:5px;flex-wrap:wrap;"><button class="btn-edit-sm" onclick="selectPassbookLoan('${mfJsAttr(l.id)}');closeModal('modal-customer-history');">Open Loan</button></div></div>`;}).join('')}</div>`;
             document.getElementById('modal-customer-history').classList.add('active');
         }
         function printCustomerHistory(){
@@ -5480,6 +5567,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                 const db=await openMfDb();
                 const updatedAt=new Date().toISOString();
                 const revision=updatedAt+'-'+Math.random().toString(36).slice(2);
+                if(restoreHistory)await mfSealHistory(restoreHistory);
                 const payload={id:'current',version:1,updatedAt,revision,state:savedState,
                     journalSeq:0,stateFingerprint:mfStateFingerprintObject(savedState)};
                 await new Promise((resolve,reject)=>{
@@ -5587,6 +5675,16 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
             // Cloud/local sync fingerprint semantics are intentionally unchanged.
             try{return mfStateFingerprintObject(obj);}catch(e){return '';}
         }
+        async function mfSealHistory(record){
+            if(globalThis.crypto?.subtle)record.stateDigest=await mfSyncDigest(record.state);
+            return record;
+        }
+        async function mfVerifyHistory(record){
+            if(record.stateDigest!==undefined && (!record.stateDigest || await mfSyncDigest(record.state)!==record.stateDigest))
+                throw Error('Backup integrity check failed. No data was replaced.');
+            const result=mfValidateRestoreState(record.state);
+            if(result.problems.length)throw Error(result.problems.slice(0,3).join(' '));
+        }
         async function idbPutVersionedBackup(reason='AUTO',force=false){
             const db=await openMfDb();
             // Performance V2: when the incremental journal is compacted, the current
@@ -5596,15 +5694,16 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
             // Fast path: an unchanged database must not read the whole multi-megabyte snapshot
             // out of IndexedDB merely to discover that no new version needs to be stored.
             if(!force && mfLastVersionFingerprint && mfLocalStateFingerprint()===mfLastVersionFingerprint) return null;
-            const snap=await idbGetSnapshot();
+            const snap=force?null:await idbGetSnapshot();
             let fingerprint=String(snap?.stateFingerprint||'');
             let sourceState=snap?.state||null;
-            if(force && mfPerfV2JournalCount>0){ fingerprint=mfStateFingerprint(state); sourceState=mfCloneStateForBackup(); }
+            if(force){ sourceState=mfCloneStateForBackup(); fingerprint=mfStateFingerprint(sourceState); }
             else if(!fingerprint){ fingerprint=mfStateFingerprint(state); sourceState=null; }
             if(!force && fingerprint===mfLastVersionFingerprint) return null;
             const now=new Date();
             const rec={id:'v-'+now.getTime()+'-'+Math.random().toString(36).slice(2,8),version:1,createdAt:now.toISOString(),reason:String(reason||'AUTO'),state:sourceState||mfCloneStateForBackup()};
-            await new Promise((resolve,reject)=>{const tx=db.transaction(MF_IDB_HISTORY_STORE,'readwrite');tx.objectStore(MF_IDB_HISTORY_STORE).put(rec);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Backup version save failed'));});
+            await mfSealHistory(rec);
+            await new Promise((resolve,reject)=>{const tx=db.transaction(MF_IDB_HISTORY_STORE,'readwrite');tx.objectStore(MF_IDB_HISTORY_STORE).put(rec);tx.oncomplete=resolve;tx.onabort=tx.onerror=()=>reject(tx.error||new Error('Backup version save failed'));});
             mfLastVersionFingerprint=fingerprint;
             // Retention trim: read keys only. Loading every stored version with getAll()
             // de-serialised up to 30 complete database copies (hundreds of MB on a large
@@ -5617,23 +5716,55 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                 storedKeys.sort((a,b)=>a<b?1:a>b?-1:0);
                 removeIds=storedKeys.slice(MF_VERSION_BACKUP_LIMIT);
             }else{
-                const all=await new Promise((resolve,reject)=>{const tx=db.transaction(MF_IDB_HISTORY_STORE,'readonly');const r=tx.objectStore(MF_IDB_HISTORY_STORE).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error||new Error('Backup history read failed'));});
-                all.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+                const all=await idbListVersionedBackups();
                 removeIds=all.slice(MF_VERSION_BACKUP_LIMIT).map(x=>x.id);
             }
             if(removeIds.length){ await new Promise((resolve,reject)=>{const tx=db.transaction(MF_IDB_HISTORY_STORE,'readwrite');removeIds.forEach(id=>tx.objectStore(MF_IDB_HISTORY_STORE).delete(id));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Backup cleanup failed'));}); }
             return rec;
         }
+        async function mfHistoryRecord(id){
+            const db=await openMfDb();
+            return new Promise((resolve,reject)=>{
+                const tx=db.transaction(MF_IDB_HISTORY_STORE,'readonly'),store=tx.objectStore(MF_IDB_HISTORY_STORE);
+                const req=store.get(id);
+                tx.oncomplete=()=>resolve(req.result);
+                tx.onabort=()=>reject(tx.error||Error('Version read failed.'));
+            });
+        }
         async function idbListVersionedBackups(){
             const db=await openMfDb();
-            const all=await new Promise((resolve,reject)=>{const tx=db.transaction(MF_IDB_HISTORY_STORE,'readonly');const r=tx.objectStore(MF_IDB_HISTORY_STORE).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error||new Error('Backup history unavailable'));});
-            return all.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+            return new Promise((resolve,reject)=>{
+                const tx=db.transaction(MF_IDB_HISTORY_STORE,'readonly');
+                const req=tx.objectStore(MF_IDB_HISTORY_STORE).openCursor(),list=[];
+                req.onsuccess=()=>{
+                    const cursor=req.result;
+                    if(!cursor)return;
+                    const v=cursor.value;
+                    list.push({id:v.id,reason:v.reason,createdAt:v.createdAt,loanCount:v.state?.loans?.length||0});
+                    cursor.continue();
+                };
+                tx.onabort=()=>reject(tx.error||Error('Backup history unavailable.'));
+                tx.oncomplete=()=>resolve(list.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))));
+            });
+        }
+        async function mfLatestBackup(){
+            const db=await openMfDb();
+            const lookup=await new Promise((resolve,reject)=>{
+                const tx=db.transaction(MF_IDB_HISTORY_STORE,'readonly'),store=tx.objectStore(MF_IDB_HISTORY_STORE);
+                if(!store.indexNames.contains('createdAt')){resolve(null);return;}
+                const req=store.index('createdAt').openCursor(null,'prev');
+                req.onsuccess=()=>resolve(req.result?.value||null);
+                tx.onabort=()=>reject(tx.error||Error('Backup history unavailable.'));
+            });
+            if(lookup)return lookup;
+            const [first]=await idbListVersionedBackups();
+            return first?mfHistoryRecord(first.id):null;
         }
         async function ensureInitialVersionedBackup(){
             try{
-                const all=await idbListVersionedBackups();
-                if(!all.length){ const rec=await idbPutVersionedBackup('BASELINE',true); mfLastVersionFingerprint=mfStateFingerprint(rec?.state||state); }
-                else mfLastVersionFingerprint=mfStateFingerprint(all[0].state||state);
+                const latest=await mfLatestBackup();
+                if(!latest){ const rec=await idbPutVersionedBackup('BASELINE',true); mfLastVersionFingerprint=mfStateFingerprint(rec?.state||state); }
+                else mfLastVersionFingerprint=mfStateFingerprint(latest.state||state);
             }catch(e){ console.warn('Version history initialization skipped',e); }
         }
         function queueAutomaticVersionedBackup(){
@@ -5981,10 +6112,15 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
             });
         }
         async function mfScaleBuildLocalEntities(force=false){
-            if(mfScaleBuildBusy) return false; mfScaleBuildBusy=true;
+            if(mfScaleBuildBusy){mfMirrorRepeat=true;if(force)mfScaleDirty.full=true;return false;}
+            const buildEpoch=mfStateMutationEpoch, buildRevision=mfLocalRevision;
+            const superseded=()=>buildEpoch!==mfStateMutationEpoch || buildRevision!==mfLocalRevision;
+            mfScaleBuildBusy=true;
+            mfScaleReady=mfScaleSearchReady=mfScaleLoanMasterSearchIndexReady=false;
             const fullRebuild=!!force || mfScaleDirty.full;
             try{
                 const meta=await mfScaleGetMeta('entity_mirror');
+                if(superseded())return false;
                 const dirtyAt=localStorage.getItem('MF_LOCAL_DIRTY_AT')||'';
                 const loans=Array.isArray(state.loans)?state.loans:[];
                 // A timestamp/count check alone is not sufficient: an older scalable mirror
@@ -5994,7 +6130,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                 // treated as current. This is what prevents Statement/PDF and Recovery from
                 // silently reading two different versions of the same loan.
                 const hasPendingDirty = mfScaleDirty.loans.size || mfScaleDirty.products.size || mfScaleDirty.staff.size || mfScaleDirty.expenses.size || mfScaleDirty.borrowings.size || mfScaleDirty.shell;
-                if(!fullRebuild && !hasPendingDirty && !mfScaleDirty.full && meta?.schema===MF_SCALE.schema && meta?.localDirtyAt===dirtyAt && Number(meta.loanCount||0)===loans.length && meta.searchReady && meta?.loanMasterSearchVersion===MF_LM_SEARCH_INDEX_VERSION){
+                if(!fullRebuild && !hasPendingDirty && !mfScaleDirty.full && !!buildRevision && meta?.snapshotRevision===buildRevision && meta?.schema===MF_SCALE.schema && meta?.localDirtyAt===dirtyAt && Number(meta.loanCount||0)===loans.length && meta.searchReady && meta?.loanMasterSearchVersion===MF_LM_SEARCH_INDEX_VERSION){
                     mfScaleReady=true; mfScaleSearchReady=true; mfScaleLoanMasterSearchIndexReady=true; return true;
                 }
                 // Any mismatch between the authoritative loan collection and its scalable
@@ -6004,7 +6140,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                 // when the local dirty marker no longer matches the mirror metadata. Do not
                 // force a full rebuild during an ordinary save that already has tracked dirty
                 // entities; those are applied incrementally below.
-                const mirrorMarkerMismatch=!!meta && (meta.localDirtyAt!==dirtyAt || Number(meta.loanCount||0)!==loans.length);
+                const mirrorMarkerMismatch=!!meta && (!buildRevision || meta.snapshotRevision!==buildRevision || meta.localDirtyAt!==dirtyAt || Number(meta.loanCount||0)!==loans.length);
                 const rebuildRequested=fullRebuild || !meta?.searchReady || meta?.schema!==MF_SCALE.schema || (mirrorMarkerMismatch && !hasPendingDirty && !mfScaleDirty.full);
                 const searchIndexRebuild=meta?.loanMasterSearchVersion!==MF_LM_SEARCH_INDEX_VERSION;
                 if(searchIndexRebuild||rebuildRequested) mfScaleLoanMasterSearchIndexReady=false;
@@ -6102,11 +6238,22 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                         await new Promise(r=>('requestIdleCallback' in window)?requestIdleCallback(()=>r(),{timeout:50}):setTimeout(r,0));
                     }
                 }
-                mfScaleReady=true; mfScaleSearchReady=true; mfScaleLoanMasterSearchIndexReady=true;
-                const scaleEl=document.getElementById('mf-scalable-status'); if(scaleEl) scaleEl.textContent='🟢 Local data setup is ready.';
-                await mfScalePutMeta({id:'entity_mirror',schema:MF_SCALE.schema,localDirtyAt:dirtyAt,loanCount:loans.length,searchReady:true,loanMasterSearchVersion:MF_LM_SEARCH_INDEX_VERSION,sourceLoanFingerprint:sourceLoanFingerprint,updatedAt:new Date().toISOString()});
+                if(superseded())return false;
+                await mfScalePutMeta({id:'entity_mirror',schema:MF_SCALE.schema,snapshotRevision:buildRevision,localDirtyAt:dirtyAt,loanCount:loans.length,searchReady:true,loanMasterSearchVersion:MF_LM_SEARCH_INDEX_VERSION,sourceLoanFingerprint:sourceLoanFingerprint,updatedAt:new Date().toISOString()});
+                if(superseded())return false;
+                mfScaleBuildLastError=null;
+                mfScaleReady=mfScaleSearchReady=mfScaleLoanMasterSearchIndexReady=true;
+                const scaleEl=document.getElementById('mf-scalable-status');
+                if(scaleEl)scaleEl.textContent='Local data setup is ready.';
             }catch(e){mfScaleBuildLastError={message:String(e?.message||e),name:String(e?.name||'Error'),at:new Date().toISOString()};console.warn('Scalable local entity update skipped:',e); return false;}
-            finally{mfScaleBuildBusy=false;}
+            finally{
+                mfScaleBuildBusy=false;
+                if(superseded()||mfMirrorRepeat){
+                    mfScaleReady=mfScaleSearchReady=mfScaleLoanMasterSearchIndexReady=false;
+                    mfMirrorRepeat=false;
+                    mfScaleScheduleMirror();
+                }
+            }
             return true;
         }
         async function mfScaleFindLoanIds(rawQuery){
@@ -6391,7 +6538,17 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
         // ================= CLEAN SYNC BOUNDARY =================
         // The scalable local index remains local-only. Cloud writes are owned exclusively
         // by the Clean Firebase Sync Engine below. No legacy mirror/timer is allowed to write.
-        function mfScaleScheduleMirror(){ return; }
+        let mfMirrorRepeat=false,mfMirrorTimer=0;
+        function mfScaleScheduleMirror(){
+            clearTimeout(mfMirrorTimer);
+            mfMirrorTimer=setTimeout(async()=>{
+                if(!mfDbReady||!mfV2LocalStateReady||mfSaveRequest!==mfLastCommittedSave)return;
+                try{if(localStorage.getItem('MF_CLEAR_ALL_DATA_PENDING')==='1')return;}catch(e){return;}
+                const epoch=mfStateMutationEpoch;
+                const ok=await mfScaleBuildLocalEntities(false);
+                if(ok && mfScaleReady && epoch===mfStateMutationEpoch)mfScaleResetDirty();
+            },90);
+        }
         // ================= END CLEAN SYNC BOUNDARY =================
 
         async function initializeSecureStorage(){
@@ -6479,8 +6636,8 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                 // leaving Loan Master on its in-memory fallback path.
                 const hasAuthoritativeState=validLocalSnapshot || window.mfFirebaseInitialSyncReady;
                 if(hasAuthoritativeState && localStorage.getItem('MF_CLEAR_ALL_DATA_PENDING')!=='1'){
-                    const mirrored=await mfScaleBuildLocalEntities(false);
-                    if(mirrored) mfScaleResetDirty();
+                    const startEpoch=mfStateMutationEpoch;const mirrored=await mfScaleBuildLocalEntities(false);
+                    if(mirrored && mfScaleReady && startEpoch===mfStateMutationEpoch) mfScaleResetDirty();
                 }
                 // Fresh device with no cloud account connected: release the loading state so the
                 // app is usable. A currently signed-in cloud startup is never interrupted.
@@ -6783,10 +6940,12 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
             const safe=()=>target===mfSyncTarget()&&epoch===mfStateMutationEpoch;
             if(!safe())throw Error('Records changed during comparison. Please compare again.');
             if(!confirm('This device: '+describe(local)+'\nCloud: '+describe(remote)+'\n\nUse THIS device as the complete business copy on both devices? Cloud-only entries will be replaced. Both copies will be saved in local Version History first. Cancel to keep both versions as they are.'))return;
+            const copies=await Promise.all([['device',local],['cloud',remote]].map(([name,data])=>mfSealHistory({id:'review-'+cryptoRandomId(),version:1,createdAt:new Date().toISOString(),reason:'Before sync conflict resolution · '+name,state:data})));
+            if(!safe())throw Error('Records changed during backup. Compare again.');
             const db=await openMfDb();
             await new Promise((resolve,reject)=>{
               const tx=db.transaction(MF_IDB_HISTORY_STORE,'readwrite',{durability:'strict'}),store=tx.objectStore(MF_IDB_HISTORY_STORE);
-              for(const [name,data] of [['device',local],['cloud',remote]])store.put({id:'review-'+cryptoRandomId(),version:1,createdAt:new Date().toISOString(),reason:'Before sync conflict resolution · '+name,state:data});
+              for(const copy of copies)store.put(copy);
               tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Version history could not be saved.'));
             });
             if(!safe())throw Error('Local records changed. Compare again.');
@@ -6935,6 +7094,17 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
         async function mfV2AdoptVerifiedCloudBaseline(){
           return mfV2BaselineReady()||await mfV2PullFromServer(false);
         }
+        // Only loans already compared against the same verified base can be skipped.
+        function mfPaymentIndex(source,changedIds){
+            const rows=new Map();
+            if(changedIds && !changedIds.size)return rows;
+            for(const loan of source.loans){
+                const id=String(loan.id);
+                if(changedIds && !changedIds.has(id))continue;
+                (loan.payments||[]).forEach((p,i)=>rows.set(id+'-'+i,{...p,loanId:id,paymentIndex:i}));
+            }
+            return rows;
+        }
         async function mfV2PushToServer(force=false,review=null,serverSnapshot=null){
           mfQuotaGuard();
           if((!mfV2BaselineReady()&&!review)||!mfDbReady||!mfFirebaseUser||!mfFirestoreDb||!mfFirebaseSyncCode)throw Error('Local database and signed-in Firebase connection are required.');
@@ -6953,7 +7123,8 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
           const full=force||!sameBase||!mfSyncVerified(remote)||!!remote.syncWriting;
           const operations=[],order={},changed={},removed={}, stamp=firebase.firestore.FieldValue.serverTimestamp();
           for(const k of MF_SYNC_V2_KINDS){
-            const paymentMap=s=>new Map(s.loans.flatMap(l=>(l.payments||[]).map((p,i)=>[l.id+'-'+i,{...p,loanId:String(l.id),paymentIndex:i}])));
+            const paymentIds=k==='payments' && !full && changed.loans?new Set(changed.loans):null;
+            const paymentMap=source=>mfPaymentIndex(source,paymentIds);
             const rows=k==='payments'?paymentMap(snapshot):mfSyncRows(snapshot,k);
             changed[k]=[];removed[k]=[];
             const col=root.collection('structured_v1_'+k);
@@ -7099,7 +7270,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
             return await mfV2PullFromServer(false,root);
           }catch(e){
             mfV2SetStatus(mfV2Error(e,'Cloud verification'),true);
-            if(!mfQuotaError(e) && /^(unavailable|deadline-exceeded|aborted)$/.test(e?.code||'')){clearTimeout(mfSyncRetry);mfSyncRetry=setTimeout(()=>mfV2Reconcile('retry').catch(()=>{}),15000);}
+            if(!mfQuotaError(e) && /^(unavailable|deadline-exceeded|aborted)$/.test(e?.code||'')){clearTimeout(mfSyncRetry);const retryTarget=mfSyncTarget();mfSyncRetry=setTimeout(()=>{if(mfSyncTarget()===retryTarget)mfV2Reconcile('retry').catch(()=>{});},15000);}
             throw e;
           }finally{
             mfCleanSyncBusy=false;
@@ -7161,7 +7332,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
             const cloud=snap.data()||{};if(cloud.ownerUid&&cloud.ownerUid!==mfFirebaseUser.uid)return;
             if(snap.metadata?.hasPendingWrites||snap.metadata?.fromCache||cloud.syncWriting)return;
             if(mfSyncBase?.target===mfSyncTarget() && mfSyncBase.head===mfSyncHead(cloud) && !mfV2DirtyAt())return;
-            clearTimeout(window.__AMARA_V2_LISTENER_TIMER);window.__AMARA_V2_LISTENER_TIMER=setTimeout(()=>mfV2Reconcile('listener',{target:key,snapshot:snap}).catch(e=>mfV2SetStatus(mfV2Error(e,'Realtime sync'),true)),0);
+            clearTimeout(window.__AMARA_V2_LISTENER_TIMER);window.__AMARA_V2_LISTENER_TIMER=setTimeout(()=>key===mfSyncTarget() && mfV2Reconcile('listener',{target:key,snapshot:snap}).catch(e=>mfV2SetStatus(mfV2Error(e,'Realtime sync'),true)),0);
           },err=>{
             if(key!==mfSyncTarget())return;
             mfFirebaseListenerUnsub=null;mfFirebaseListenerKey='';mfV2SetStatus(mfV2Error(err,'Secure realtime listener'),true);
@@ -7948,8 +8119,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                 queueAutomaticVersionedBackup();
                 scheduleFirebasePush();
                 scheduleAutomaticCloudSync();
-                mfScaleBuildLocalEntities(false).then(mirrored=>{if(mirrored) mfScaleResetDirty();}).catch(console.warn);
-                mfScaleScheduleMirror();
+                mfScaleReady=mfScaleSearchReady=mfScaleLoanMasterSearchIndexReady=false;mfScaleScheduleMirror();
             },err=>{
                 const message='Local save failed. Keep this tab open. '+(err?.message||err);
                 if(label) label.textContent=message;
@@ -8284,6 +8454,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
             // next animation frame so a phone can acknowledge the first tap immediately.
             if(mfRenderRaf) cancelAnimationFrame(mfRenderRaf);
             mfRenderRaf=requestAnimationFrame(()=>{
+                if(mfActiveTab!==tab){mfRenderRaf=0;return;}
                 const start=document.getElementById('mf-tab-start');
                 if(previous!==tab && start && start.getBoundingClientRect().top<0 && typeof start.scrollIntoView==='function')
                     start.scrollIntoView({block:'start',behavior:'auto'});
@@ -8325,11 +8496,11 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
             if(!b || typeof b!=='object') return {paidP:0,paidI:0,paidG:0,paidCount:0,repayments:null,length:0};
             const reps=Array.isArray(b.repayments)?b.repayments:[];
             const cached=mfBorrowingAggregateCache.get(b);
-            if(cached && cached.repayments===reps && cached.length===reps.length) return cached;
+            if(cached && cached.repayments===reps && cached.length===reps.length && cached.epoch===mfStateMutationEpoch) return cached.result;
             let paidP=0,paidI=0,paidG=0;
             for(const r of reps){ paidP+=Number(r?.principal)||0; paidI+=Number(r?.interest)||0; paidG+=Number(r?.gst)||0; }
             const out={paidP,paidI,paidG,paidCount:reps.length,repayments:reps,length:reps.length};
-            mfBorrowingAggregateCache.set(b,out); return out;
+            mfBorrowingAggregateCache.set(b,{repayments:reps,length:reps.length,epoch:mfStateMutationEpoch,result:out}); return out;
         }
         let mfFinanceAuditCache={epoch:-1,value:null};
         // The reconciliation panel re-runs the finance-report engine purely as an independent
@@ -8459,9 +8630,13 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
         let mfActiveTab = 'feed';
         let mfRenderRaf = 0;
         let mfPersistRenderRaf = 0;
-        function mfSchedulePersistRender(scope='all'){
+        let mfQueuedRenderScope=null;
+        function mfSchedulePersistRender(requested='all'){
+            mfQueuedRenderScope=mfQueuedRenderScope===null?requested:(mfQueuedRenderScope===requested?requested:'all');
             if(mfPersistRenderRaf) return;
             const cb=()=>{
+                const scope=mfQueuedRenderScope;
+                mfQueuedRenderScope=null;
                 mfPersistRenderRaf=0;
                 try{
                     if(scope==='loan-delete'){
@@ -8643,14 +8818,14 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                     <div class="client-card">
                         <div class="client-header">
                             <div>
-                                <span class="expense-badge">${s.id}</span>
-                                <b style="font-size: 0.95rem; margin-left: 5px; color:#60a5fa; cursor:pointer; text-decoration:underline;" onclick="openStaffPayrollDetail('${s.id}')" title="View complete payroll history">${mfEscText(s.name)}</b>
+                                <span class="expense-badge">${financeEsc(s.id)}</span>
+                                <b style="font-size: 0.95rem; margin-left: 5px; color:#60a5fa; cursor:pointer; text-decoration:underline;" onclick="openStaffPayrollDetail('${mfJsAttr(s.id)}')" title="View complete payroll history">${mfEscText(s.name)}</b>
                                 <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 2px;">
                                     <i class="fa-solid fa-briefcase me-1"></i> ${mfEscText(s.role)} · <span style="color:#34d399; font-weight:700;">₹${s.salary.toLocaleString('en-IN')}/mo</span>
                                 </div>
                             </div>
                             <div style="text-align:right;">
-                                <button class="btn-edit-sm" onclick="openEditStaffModal('${s.id}')"><i class="fa-solid fa-pen"></i> Edit</button>
+                                <button class="btn-edit-sm" onclick="openEditStaffModal('${mfJsAttr(s.id)}')"><i class="fa-solid fa-pen"></i> Edit</button>
                             </div>
                         </div>
                         <div style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px solid rgba(255,255,255,0.06); font-size:0.75rem;">
@@ -8659,7 +8834,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                                 <span style="margin-left:8px; color:#64748b;">${s.salaryPayments.length} payment${s.salaryPayments.length===1?'':'s'}</span>
                                 ${lastPay ? `<span style="margin-left:8px;">Last: <b style="color:#cbd5e1;">${formatToIndianDate(lastPay.date)}</b></span>` : '<span style="margin-left:8px;">No payments yet</span>'}
                             </div>
-                            <button class="btn-header btn-green" style="padding:5px 12px; font-size:0.75rem;" onclick="openPaySalaryModal('${s.id}')">
+                            <button class="btn-header btn-green" style="padding:5px 12px; font-size:0.75rem;" onclick="openPaySalaryModal('${mfJsAttr(s.id)}')">
                                 <i class="fa-solid fa-money-bill-wave"></i> Pay Salary
                             </button>
                         </div>
@@ -8741,7 +8916,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                 const groupPaid=members.reduce((a,s)=>a+(s.salaryPayments||[]).filter(isMatch).reduce((x,p)=>x+(Number(p.amount)||0),0),0);
                 const memberCards=members.map(s=>{
                     const pays=(s.salaryPayments||[]).filter(isMatch);const paid=pays.reduce((a,p)=>a+(Number(p.amount)||0),0);const last=(s.salaryPayments||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
-                    return `<div class="client-card" style="padding:9px 10px;margin:0;border-left:3px solid ${isAgent(s)?'#fbbf24':'#60a5fa'};"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="min-width:0;cursor:pointer;flex:1;" onclick="openStaffPayrollDetail('${s.id}')"><div style="font-size:.8rem;font-weight:900;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${mfExpenseEscape(s.name)}</div><div style="font-size:.59rem;color:#64748b;margin-top:2px;">${mfExpenseEscape(s.id)} · ${mfExpenseEscape(s.role||'Staff')} · ₹${Number(s.salary||0).toLocaleString('en-IN')}/mo</div></div><div style="text-align:right;"><div style="font-size:.82rem;font-weight:900;color:${isAgent(s)?'#fbbf24':'#f472b6'};">₹${paid.toLocaleString('en-IN')}</div><div style="font-size:.56rem;color:#64748b;">${pays.length} filtered payment${pays.length===1?'':'s'}</div></div></div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:.57rem;color:#64748b;"><span>Last: ${last?.date?formatToIndianDate(last.date):'No payment'}</span><span style="color:#60a5fa;cursor:pointer;" onclick="openStaffPayrollDetail('${s.id}')">View history <i class="fa-solid fa-chevron-right"></i></span></div><div class="opex-action-row"><button type="button" class="opex-mini-btn" onclick="openEditStaffModal('${s.id}')"><i class="fa-solid fa-pen"></i> Edit Staff</button><button type="button" class="opex-mini-btn danger" onclick="deleteStaffDirect('${s.id}')"><i class="fa-solid fa-trash"></i> Delete</button><button type="button" class="opex-mini-btn" onclick="openPaySalaryModal('${s.id}')"><i class="fa-solid fa-money-bill-wave"></i> Pay Salary</button></div></div>`;
+                    return `<div class="client-card" style="padding:9px 10px;margin:0;border-left:3px solid ${isAgent(s)?'#fbbf24':'#60a5fa'};"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="min-width:0;cursor:pointer;flex:1;" onclick="openStaffPayrollDetail('${mfJsAttr(s.id)}')"><div style="font-size:.8rem;font-weight:900;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${mfExpenseEscape(s.name)}</div><div style="font-size:.59rem;color:#64748b;margin-top:2px;">${mfExpenseEscape(s.id)} · ${mfExpenseEscape(s.role||'Staff')} · ₹${Number(s.salary||0).toLocaleString('en-IN')}/mo</div></div><div style="text-align:right;"><div style="font-size:.82rem;font-weight:900;color:${isAgent(s)?'#fbbf24':'#f472b6'};">₹${paid.toLocaleString('en-IN')}</div><div style="font-size:.56rem;color:#64748b;">${pays.length} filtered payment${pays.length===1?'':'s'}</div></div></div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:.57rem;color:#64748b;"><span>Last: ${last?.date?formatToIndianDate(last.date):'No payment'}</span><span style="color:#60a5fa;cursor:pointer;" onclick="openStaffPayrollDetail('${mfJsAttr(s.id)}')">View history <i class="fa-solid fa-chevron-right"></i></span></div><div class="opex-action-row"><button type="button" class="opex-mini-btn" onclick="openEditStaffModal('${mfJsAttr(s.id)}')"><i class="fa-solid fa-pen"></i> Edit Staff</button><button type="button" class="opex-mini-btn danger" onclick="deleteStaffDirect('${mfJsAttr(s.id)}')"><i class="fa-solid fa-trash"></i> Delete</button><button type="button" class="opex-mini-btn" onclick="openPaySalaryModal('${mfJsAttr(s.id)}')"><i class="fa-solid fa-money-bill-wave"></i> Pay Salary</button></div></div>`;
                 }).join('');
                 return `<div style="margin-bottom:9px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;padding:0 2px;"><b style="font-size:.67rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;"><i class="fa-solid fa-layer-group me-1"></i>${mfExpenseEscape(role)}</b><b style="font-size:.67rem;color:#cbd5e1;">₹${groupPaid.toLocaleString('en-IN')}</b></div><div style="display:grid;gap:6px;">${memberCards}</div></div>`;
             }).join('');
@@ -8982,14 +9157,14 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
             const rows = payments.length ? payments.map((p,i)=>{
                 const mn = p.salaryMonth || (String(p.month||'').split(' ')[0]) || '-';
                 const yr = p.salaryYear || p.year || (String(p.month||'').match(/\d{4}/)||['-'])[0];
-                return `<tr><td>${i+1}</td><td><b>${mn}</b></td><td><b>${yr}</b></td><td>${formatToIndianDate(p.date)}</td><td style="color:#34d399;font-weight:800;">₹${(Number(p.amount)||0).toLocaleString('en-IN')}</td><td>${p.mode||'-'}</td><td style="white-space:nowrap;"><button class="btn-edit-sm" style="background:#0f2f4d;color:#7dd3fc;" title="Salary Slip — Print / Save as PDF" onclick="printSalarySlip('${mfJsAttr(s.id)}',${p._idx})"><i class="fa-solid fa-file-invoice"></i> Slip</button> <button class="btn-edit-sm" onclick="openEditSalaryPayment('${s.id}',${p._idx})"><i class="fa-solid fa-pen"></i> Edit</button> <button class="btn-edit-sm" style="background:#3f1d2e;color:#fb7185;" onclick="deleteSalaryPayment('${s.id}',${p._idx})"><i class="fa-solid fa-trash"></i></button></td></tr>`;
+                return `<tr><td>${i+1}</td><td><b>${mn}</b></td><td><b>${yr}</b></td><td>${formatToIndianDate(p.date)}</td><td style="color:#34d399;font-weight:800;">₹${(Number(p.amount)||0).toLocaleString('en-IN')}</td><td>${p.mode||'-'}</td><td style="white-space:nowrap;"><button class="btn-edit-sm" style="background:#0f2f4d;color:#7dd3fc;" title="Salary Slip — Print / Save as PDF" onclick="printSalarySlip('${mfJsAttr(s.id)}',${p._idx})"><i class="fa-solid fa-file-invoice"></i> Slip</button> <button class="btn-edit-sm" onclick="openEditSalaryPayment('${mfJsAttr(s.id)}',${p._idx})"><i class="fa-solid fa-pen"></i> Edit</button> <button class="btn-edit-sm" style="background:#3f1d2e;color:#fb7185;" onclick="deleteSalaryPayment('${mfJsAttr(s.id)}',${p._idx})"><i class="fa-solid fa-trash"></i></button></td></tr>`;
             }).join('') : `<tr><td colspan="7" style="text-align:center;padding:20px;color:#64748b;">No salary payments recorded for this staff member.</td></tr>`;
             const yearRows = Object.keys(byYear).sort().reverse().map(y=>`<span style="display:inline-block;padding:5px 8px;margin:2px;border-radius:7px;background:rgba(96,165,250,.08);border:1px solid var(--border-subtle);">${y}: <b style="color:#fff;">₹${byYear[y].toLocaleString('en-IN')}</b></span>`).join('');
             document.getElementById('staff-detail-content').innerHTML = `
                 <div style="background:rgba(255,255,255,.04);padding:12px;border-radius:12px;border:1px solid var(--border-subtle);margin-bottom:12px;"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;"><div><div style="font-size:1.05rem;font-weight:800;color:#fff;">${mfEscText(s.name)}</div><div style="color:#94a3b8;font-size:.76rem;">${s.id} · ${mfEscText(s.role)} · ${mfEscText(s.phone||'-')}</div></div><div style="text-align:right;"><div style="font-size:.68rem;color:#94a3b8;">Designated Monthly Salary</div><b style="font-size:1.15rem;color:#34d399;">₹${(s.salary||0).toLocaleString('en-IN')}</b></div></div></div>
                 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:12px;"><div class="kpi-card" style="padding:9px;"><div class="kpi-label">Total Paid</div><div class="kpi-val" style="font-size:1rem;color:#f472b6;">₹${total.toLocaleString('en-IN')}</div></div><div class="kpi-card" style="padding:9px;"><div class="kpi-label">Payments</div><div class="kpi-val" style="font-size:1rem;color:#60a5fa;">${payments.length}</div></div><div class="kpi-card" style="padding:9px;"><div class="kpi-label">Salary Periods</div><div class="kpi-val" style="font-size:1rem;color:#fbbf24;">${uniqueMonths.length}</div></div></div>
                 <div style="margin-bottom:10px;"><b style="color:#60a5fa;font-size:.8rem;">Year-wise Salary Paid</b><div style="margin-top:5px;">${yearRows || '<span style="color:#64748b;font-size:.75rem;">No payments yet.</span>'}</div></div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;gap:8px;"><b style="color:#60a5fa;font-size:.84rem;"><i class="fa-solid fa-clock-rotate-left me-1"></i>Complete Salary Payment History</b><button class="btn-header btn-green" style="padding:5px 9px;font-size:.7rem;" onclick="openPaySalaryModal('${s.id}');closeModal('modal-staff-detail');"><i class="fa-solid fa-money-bill-wave"></i> Pay Salary</button></div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;gap:8px;"><b style="color:#60a5fa;font-size:.84rem;"><i class="fa-solid fa-clock-rotate-left me-1"></i>Complete Salary Payment History</b><button class="btn-header btn-green" style="padding:5px 9px;font-size:.7rem;" onclick="openPaySalaryModal('${mfJsAttr(s.id)}');closeModal('modal-staff-detail');"><i class="fa-solid fa-money-bill-wave"></i> Pay Salary</button></div>
                 <div style="overflow:auto;max-height:340px;border:1px solid var(--border-subtle);border-radius:9px;"><table class="data-table" style="margin:0;min-width:820px;"><thead><tr><th>#</th><th>Salary Month</th><th>Year</th><th>Payment Date</th><th>Amount</th><th>Mode</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`;
             document.getElementById('modal-staff-detail').classList.add('active');
         }
@@ -9637,7 +9812,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                     <div class="mf-loan-book-total"><small>Collect Now</small><strong>₹${collectNow.toLocaleString('en-IN')}</strong></div>
                 </div>
                 <div class="mf-loan-book-meta">Disbursed ${formatToIndianDate(l.disbursalDate)} · Maturity ${formatToIndianDate(mfLoanScheduleDueIso(l,Number(p.tenure)||0))} · Mode ${financeEsc(mfDisbursalModeLabel(l.disbursalMode,l.disbursalPaymentMeta))}</div>
-                <div class="collection-client-actions"><button class="btn-edit-sm" onclick="openLoanFromProduct('${l.id}')">Statement</button>${current.length||previous.length?`<button class="btn-collect-sm" onclick="openCollectModal('${l.id}')">Collect EMI</button>`:''}</div>
+                <div class="collection-client-actions"><button class="btn-edit-sm" onclick="openLoanFromProduct('${mfJsAttr(l.id)}')">Statement</button>${current.length||previous.length?`<button class="btn-collect-sm" onclick="openCollectModal('${mfJsAttr(l.id)}')">Collect EMI</button>`:''}</div>
             </div>`;
         }
 
@@ -9781,7 +9956,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
             rows.sort((a,b)=>b.overdueDays-a.overdueDays||a.dueDate.localeCompare(b.dueDate)||a.loan.name.localeCompare(b.loan.name));
             const overdue=rows.filter(r=>r.priorityStatus==='OVERDUE'), todayRows=rows.filter(r=>r.priorityStatus==='DUE TODAY');
             const top=rows.slice(0,5);
-            box.innerHTML=`<div class="upcoming-priority-head"><div><div class="upcoming-priority-title"><i class="fa-solid fa-bolt" style="color:#fbbf24;margin-right:5px;"></i> Collection Priority</div><div class="upcoming-priority-sub">Oldest overdue first · then today's dues</div></div><div class="upcoming-priority-counts"><span class="priority-pill overdue">${overdue.length} overdue</span><span class="priority-pill today">${todayRows.length} today</span></div></div>${top.length?`<div class="upcoming-priority-list compact-list">${top.map(r=>{const l=r.loan;const label=r.priorityStatus==='OVERDUE'?`${r.overdueDays}d overdue`:'Due today';const color=r.priorityStatus==='OVERDUE'?'#f87171':'#fbbf24';return `<div class="upcoming-priority-row compact-row"><div><div class="p-name">${financeEsc(l.name)}</div><div class="p-meta">${financeEsc(l.id)} · EMI #${r.no}</div></div><div class="p-date" style="color:${color};">${label}</div><div class="p-amt">₹${Number(r.totalDue ?? r.emi).toLocaleString('en-IN')}</div><div class="p-phone">${financeEsc(mfContactText(l.phone,l.phone2))}${mfGuarantorContactText(l)?` · G: ${financeEsc(mfGuarantorContactText(l))}`:''}</div><button class="btn-collect-sm" onclick="openCollectModal('${l.id}')">Collect</button></div>`;}).join('')}</div>`:'<div class="upcoming-empty compact-empty">No due or overdue EMI today.</div>'}${rows.length>5?`<div class="upcoming-priority-more">Showing 5 highest-priority cases of ${rows.length}. The selected schedule/print includes the complete collection list.</div>`:''}`;
+            box.innerHTML=`<div class="upcoming-priority-head"><div><div class="upcoming-priority-title"><i class="fa-solid fa-bolt" style="color:#fbbf24;margin-right:5px;"></i> Collection Priority</div><div class="upcoming-priority-sub">Oldest overdue first · then today's dues</div></div><div class="upcoming-priority-counts"><span class="priority-pill overdue">${overdue.length} overdue</span><span class="priority-pill today">${todayRows.length} today</span></div></div>${top.length?`<div class="upcoming-priority-list compact-list">${top.map(r=>{const l=r.loan;const label=r.priorityStatus==='OVERDUE'?`${r.overdueDays}d overdue`:'Due today';const color=r.priorityStatus==='OVERDUE'?'#f87171':'#fbbf24';return `<div class="upcoming-priority-row compact-row"><div><div class="p-name">${financeEsc(l.name)}</div><div class="p-meta">${financeEsc(l.id)} · EMI #${r.no}</div></div><div class="p-date" style="color:${color};">${label}</div><div class="p-amt">₹${Number(r.totalDue ?? r.emi).toLocaleString('en-IN')}</div><div class="p-phone">${financeEsc(mfContactText(l.phone,l.phone2))}${mfGuarantorContactText(l)?` · G: ${financeEsc(mfGuarantorContactText(l))}`:''}</div><button class="btn-collect-sm" onclick="openCollectModal('${mfJsAttr(l.id)}')">Collect</button></div>`;}).join('')}</div>`:'<div class="upcoming-empty compact-empty">No due or overdue EMI today.</div>'}${rows.length>5?`<div class="upcoming-priority-more">Showing 5 highest-priority cases of ${rows.length}. The selected schedule/print includes the complete collection list.</div>`:''}`;
         }
 
         async function exportUpcomingEmiExcel(){
@@ -10110,7 +10285,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
         function renderNpaResults(){
             const box=document.getElementById('npa-results'); if(!box)return; if(!npaFiltersApplied){resetNpaFilters();return;} const rows=getNpaRows(); const totalPending=rows.reduce((a,x)=>a+x._v.pending,0), watch=rows.filter(x=>x._v.npaWatch&&!x._v.settled).length, eligible=rows.filter(x=>x._v.maturity&&mfIsoToday()>mfIsoFromLocalDate(x._v.maturity)&&x._v.pending>0&&!x._v.settled&&!x.foreclosed).length, settled=rows.filter(x=>x._v.settled||x.foreclosed||x._v.pending<=0).length;
             const summary=`<div class="npa-summary"><div class="kpi-card" style="padding:8px"><div class="kpi-label">Matched Accounts</div><div class="kpi-val" style="font-size:1rem">${rows.length}</div></div><div class="kpi-card" style="padding:8px"><div class="kpi-label">90+ DPD Watch</div><div class="kpi-val" style="font-size:1rem;color:#f87171">${watch}</div></div><div class="kpi-card" style="padding:8px"><div class="kpi-label">Post-Maturity Eligible</div><div class="kpi-val" style="font-size:1rem;color:#fbbf24">${eligible}</div></div><div class="kpi-card" style="padding:8px"><div class="kpi-label">Pending Amount</div><div class="kpi-val" style="font-size:1rem;color:#34d399">₹${totalPending.toLocaleString('en-IN')}</div></div></div>`;
-            const body=rows.map(x=>{const l=x,v=x._v; const st=l.foreclosed?'FORECLOSED':v.settled?'SETTLED':v.pending<=0?'CLOSED':v.overdueDays>0?(v.npaWatch?'90+ DPD':'OVERDUE'):'ACTIVE'; return `<div class="npa-row"><div><b>${financeEsc(l.name)}</b><div style="color:#64748b">${financeEsc(l.id)} · ${financeEsc(l.phone||'-')}</div></div><div class="npa-hide-mobile">${financeEsc(v.p.name||'-')}</div><div class="npa-hide-mobile">${v.overdueDays} DPD</div><div><b style="color:#f87171">₹${v.pending.toLocaleString('en-IN')}</b></div><div class="npa-hide-mobile">${st}</div><div class="npa-hide-mobile">${financeEsc(l.collectorName||'-')}</div><div><button class="btn-edit-sm" onclick="openLoanFromProduct('${l.id}')">Open</button>${v.maturity&&mfIsoToday()>mfIsoFromLocalDate(v.maturity)&&v.pending>0&&!l.foreclosed&&!v.settled?` <button class="btn-edit-sm" style="background:#92400e;color:#fde68a" onclick="openPostMaturitySettlementModal('${l.id}')">Settle</button>`:''}</div></div>`;}).join('');
+            const body=rows.map(x=>{const l=x,v=x._v; const st=l.foreclosed?'FORECLOSED':v.settled?'SETTLED':v.pending<=0?'CLOSED':v.overdueDays>0?(v.npaWatch?'90+ DPD':'OVERDUE'):'ACTIVE'; return `<div class="npa-row"><div><b>${financeEsc(l.name)}</b><div style="color:#64748b">${financeEsc(l.id)} · ${financeEsc(l.phone||'-')}</div></div><div class="npa-hide-mobile">${financeEsc(v.p.name||'-')}</div><div class="npa-hide-mobile">${v.overdueDays} DPD</div><div><b style="color:#f87171">₹${v.pending.toLocaleString('en-IN')}</b></div><div class="npa-hide-mobile">${st}</div><div class="npa-hide-mobile">${financeEsc(l.collectorName||'-')}</div><div><button class="btn-edit-sm" onclick="openLoanFromProduct('${mfJsAttr(l.id)}')">Open</button>${v.maturity&&mfIsoToday()>mfIsoFromLocalDate(v.maturity)&&v.pending>0&&!l.foreclosed&&!v.settled?` <button class="btn-edit-sm" style="background:#92400e;color:#fde68a" onclick="openPostMaturitySettlementModal('${mfJsAttr(l.id)}')">Settle</button>`:''}</div></div>`;}).join('');
             box.innerHTML=summary+(body?`<div style="display:grid;gap:6px;max-height:55vh;overflow:auto;">${body}</div>`:'<div class="npa-empty">No customer matches these filters.</div>');
         }
         function getNpaExportRows(){return getNpaRows().map(x=>{const v=x._v;return [x.id,x.name,mfLoanTypeLabel(x),x.phone||'',x.phone2||'',x.guarantorPhone||'',(x.guarantorPhone2||x.guarantorSecondaryPhone||''),v.p.name||'',formatToIndianDate(x.disbursalDate),v.maturity?formatToIndianDate(mfIsoFromLocalDate(v.maturity)):'',v.overdueDays,v.recoveryMonths,v.pending,v.settled?'SETTLED':x.foreclosed?'FORECLOSED':v.pending<=0?'CLOSED':v.npaWatch?'90+ DPD':'OVERDUE',x.collectorName||'',formatToIndianDate(x.postMaturitySettlement?.settlementDate),x.postMaturitySettlement?.calculatedSettlement||0,x.postMaturitySettlement?.actualReceived||0,x.postMaturitySettlement?.waiverAmount||0,x.postMaturitySettlement?.partialAmountAlreadyCollected||0,x.postMaturitySettlement?.mode||''];});}
@@ -10718,7 +10893,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                                 ${remP<=0 ? 'REPAID' : 'Due: ₹' + remP.toLocaleString('en-IN')}
                             </span>
                             <div style="margin-top:3px;">
-                                <button type="button" class="btn-edit-sm" onclick="event.stopPropagation(); openEditBorrowingModal('${b.id}')"><i class="fa-solid fa-pen"></i> Edit</button>
+                                <button type="button" class="btn-edit-sm" onclick="event.stopPropagation(); openEditBorrowingModal('${mfJsAttr(b.id)}')"><i class="fa-solid fa-pen"></i> Edit</button>
                             </div>
                         </div>
                     </div>
@@ -10744,7 +10919,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                             <span>GST: <b style="color:#38bdf8;">₹${paidG.toLocaleString('en-IN')}</b></span>
                         </div>
                         <div class="borrow-actions">
-                            <button type="button" class="btn-header btn-blue" style="padding:5px 10px;font-size:.70rem;" onclick="event.stopPropagation(); openBorrowingSchedule('${b.id}');"><i class="fa-solid fa-table-list"></i> Installments</button>
+                            <button type="button" class="btn-header btn-blue" style="padding:5px 10px;font-size:.70rem;" onclick="event.stopPropagation(); openBorrowingSchedule('${mfJsAttr(b.id)}');"><i class="fa-solid fa-table-list"></i> Installments</button>
                             <button type="button" class="btn-header btn-blue lender-pay-btn" data-pay-borrow-id="${encodeURIComponent(String(b.id))}" style="padding:6px 11px;font-size:.70rem;pointer-events:auto;touch-action:manipulation;cursor:pointer;"><i class="fa-solid fa-money-bill-transfer"></i> Pay Lender</button>
                         </div>
                     </div>
@@ -12057,9 +12232,9 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                         <span style="color:#fde68a;">EMI #${d.installmentNum} <span style="color:#64748b; font-size:0.72rem;">(applied ${formatToIndianDate(d.appliedDate)})</span></span>
                         <span style="display:flex; align-items:center; gap:8px;">
                             <b style="color:#fbbf24;">₹${d.amount.toLocaleString('en-IN')}</b>
-                            <button type="button" onclick="closeModal('modal-due-penalties-list'); openReceivePenaltyModal('${loan.id}', ${realIdx});" style="background:#f59e0b;color:#0f172a;border:none;font-size:.68rem;font-weight:700;padding:5px 9px;border-radius:999px;cursor:pointer;">Receive</button>
-                            <button type="button" onclick="closeModal('modal-due-penalties-list'); openEditDuePenaltyModal('${loan.id}', ${realIdx});" style="background:rgba(96,165,250,.15);color:#93c5fd;border:1px solid rgba(96,165,250,.35);font-size:.68rem;font-weight:700;padding:5px 8px;border-radius:999px;cursor:pointer;">Edit</button>
-                            <button type="button" onclick="deleteDuePenalty('${loan.id}', ${realIdx});" style="background:rgba(239,68,68,.12);color:#fb7185;border:1px solid rgba(239,68,68,.28);font-size:.68rem;font-weight:700;padding:5px 8px;border-radius:999px;cursor:pointer;">Delete</button>
+                            <button type="button" onclick="closeModal('modal-due-penalties-list'); openReceivePenaltyModal('${mfJsAttr(loan.id)}', ${realIdx});" style="background:#f59e0b;color:#0f172a;border:none;font-size:.68rem;font-weight:700;padding:5px 9px;border-radius:999px;cursor:pointer;">Receive</button>
+                            <button type="button" onclick="closeModal('modal-due-penalties-list'); openEditDuePenaltyModal('${mfJsAttr(loan.id)}', ${realIdx});" style="background:rgba(96,165,250,.15);color:#93c5fd;border:1px solid rgba(96,165,250,.35);font-size:.68rem;font-weight:700;padding:5px 8px;border-radius:999px;cursor:pointer;">Edit</button>
+                            <button type="button" onclick="deleteDuePenalty('${mfJsAttr(loan.id)}', ${realIdx});" style="background:rgba(239,68,68,.12);color:#fb7185;border:1px solid rgba(239,68,68,.28);font-size:.68rem;font-weight:700;padding:5px 8px;border-radius:999px;cursor:pointer;">Delete</button>
                         </span>
                     </div>`;
                 }).join('')}
@@ -12130,8 +12305,8 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:4px;color:#94a3b8;">
                         <span>Received ${formatToIndianDate(r.receivedDate)} · ${financeEsc(r.mode||'-')}</span>
                         <span>
-                            <button type="button" class="btn-edit-sm" onclick="openEditPenaltyModal('${loan.id}',${Number(r.installmentNum)-1})" style="padding:3px 7px;">Edit</button>
-                            <button type="button" class="btn-edit-sm" onclick="deletePenaltyReceipt('${loan.id}',${i})" style="padding:3px 7px;background:#3f1d2e;color:#fb7185;">Delete</button>
+                            <button type="button" class="btn-edit-sm" onclick="openEditPenaltyModal('${mfJsAttr(loan.id)}',${Number(r.installmentNum)-1})" style="padding:3px 7px;">Edit</button>
+                            <button type="button" class="btn-edit-sm" onclick="deletePenaltyReceipt('${mfJsAttr(loan.id)}',${i})" style="padding:3px 7px;background:#3f1d2e;color:#fb7185;">Delete</button>
                         </span>
                     </div>
                 </div>`).join('')}
@@ -12413,7 +12588,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                         const pending = getLoanPending(l);
                         return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 8px;margin-bottom:4px;border-radius:7px;background:rgba(255,255,255,.035);">
                             <div><b style="color:#fff;font-size:.78rem;">${financeEsc(l.name)}</b><div style="font-size:.68rem;color:#64748b;">${financeEsc(l.id)} · ${financeEsc(l.phone || '')}</div></div>
-                            <div style="text-align:right;font-size:.7rem;"><span style="color:#f87171;font-weight:700;">Due ₹${pending.toLocaleString('en-IN')}</span><br><button class="btn-edit-sm" onclick="openLoanFromProduct('${l.id}')">Open</button></div>
+                            <div style="text-align:right;font-size:.7rem;"><span style="color:#f87171;font-weight:700;">Due ₹${pending.toLocaleString('en-IN')}</span><br><button class="btn-edit-sm" onclick="openLoanFromProduct('${mfJsAttr(l.id)}')">Open</button></div>
                         </div>`;
                     }).join('')}
                 `;
@@ -13587,7 +13762,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                     else { badge=`<span style="background:rgba(96,165,250,.15);border:1px solid rgba(96,165,250,.35);color:#93c5fd;padding:2px 7px;border-radius:999px;font-size:.62rem;font-weight:800;">${settlementRow.status}</span>`; }
                     paidStr = settlementRow.amount>0 ? `${formatToIndianDate(settlementDate)}<div style="font-size:.66rem;color:#94a3b8;margin-top:3px;font-weight:400;">Settlement allocation ₹${Number(settlementRow.amount||0).toLocaleString('en-IN')}</div>` : '-';
                     dpd = `<span style="color:#94a3b8;font-weight:700;">Settlement</span>`;
-                    actionBtn = `<button class="no-print" onclick="openPostMaturitySettlementEdit('${l.id}')" style="background:none;border:none;color:#fbbf24;cursor:pointer;" title="Edit settlement"><i class="fa-solid fa-pen"></i></button>`;
+                    actionBtn = `<button class="no-print" onclick="openPostMaturitySettlementEdit('${mfJsAttr(l.id)}')" style="background:none;border:none;color:#fbbf24;cursor:pointer;" title="Edit settlement"><i class="fa-solid fa-pen"></i></button>`;
                 } else if (postMaturity && settlementRow && settlementRow.status === 'WAIVED') {
                     badge = `<span class="badge-foreclosed">WAIVED</span>`;
                     paidStr = 'Waived in Settlement';
@@ -13599,7 +13774,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                     if (paidVia) badge += paidVia;
                     paidStr = formatToIndianDate(pay.date);
                     if (pay.parts && pay.parts.length > 1) {
-                        badge += ` <button type="button" class="no-print" onclick="showPaymentParts('${l.id}', ${i-1})" style="background:rgba(96,165,250,.15); border:1px solid rgba(96,165,250,.4); color:#93c5fd; font-size:.62rem; font-weight:700; padding:2px 6px; border-radius:999px; cursor:pointer;">${pay.parts.length} parts</button>`;
+                        badge += ` <button type="button" class="no-print" onclick="showPaymentParts('${mfJsAttr(l.id)}', ${i-1})" style="background:rgba(96,165,250,.15); border:1px solid rgba(96,165,250,.4); color:#93c5fd; font-size:.62rem; font-weight:700; padding:2px 6px; border-radius:999px; cursor:pointer;">${pay.parts.length} parts</button>`;
                         const partsList = pay.parts.map(pt => `${formatToIndianDate(pt.date)}: ₹${Number(pt.amount).toLocaleString('en-IN')}`).join(' + ');
                         paidStr += `<div class="mf-payment-parts-detail" style="font-size:.66rem; color:#94a3b8; margin-top:3px; font-weight:400;">(${partsList})</div>`;
                     }
@@ -13607,7 +13782,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                     const dDt = new Date(defaultDueIso);
                     const diff = Math.max(0, Math.ceil((pDt - dDt) / (1000 * 60 * 60 * 24)));
                     dpd = diff > 0 ? `<b style="color:#f87171;">${diff} Days Late</b>` : "On Time";
-                    actionBtn = `<button class="no-print" onclick="openEditEmiModal('${l.id}', ${i-1})" style="background:none; border:none; color:#fbbf24; cursor:pointer; margin-right:8px;" title="Edit this Installment"><i class="fa-solid fa-pen"></i></button><button class="no-print" onclick="deleteSinglePayment('${l.id}', ${i-1})" style="background:none; border:none; color:#f87171; cursor:pointer;" title="Delete"><i class="fa-solid fa-trash"></i></button>`;
+                    actionBtn = `<button class="no-print" onclick="openEditEmiModal('${mfJsAttr(l.id)}', ${i-1})" style="background:none; border:none; color:#fbbf24; cursor:pointer; margin-right:8px;" title="Edit this Installment"><i class="fa-solid fa-pen"></i></button><button class="no-print" onclick="deleteSinglePayment('${mfJsAttr(l.id)}', ${i-1})" style="background:none; border:none; color:#f87171; cursor:pointer;" title="Delete"><i class="fa-solid fa-trash"></i></button>`;
                 } else if (l.foreclosed) {
                     badge = `<span class="badge-foreclosed">WAIVED</span>`;
                     paidStr = "Settled Early";
@@ -13642,7 +13817,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
             // Post-Maturity Settlement Row at bottom of table
             let postMaturityTableRow = "";
             if (postMaturity) {
-                postMaturityTableRow = `<tr style="background:rgba(245,158,11,.12);font-weight:700;border:1px solid rgba(245,158,11,.35);"><td style="color:#fbbf24;"><b>SETTLE</b></td><td style="color:#fbbf24;">${formatToIndianDate(postMaturity.settlementDate)}</td><td style="color:#fff;font-weight:800;">₹${Number(postMaturity.actualReceived||0).toLocaleString('en-IN')}<div style="font-size:.62rem;color:#94a3b8;font-weight:400;">Calc ₹${Number(postMaturity.calculatedSettlement||0).toLocaleString('en-IN')} · Recovery ₹${Number(postMaturity.recoveryInterest||0).toLocaleString('en-IN')}</div></td><td><span class="badge-paid">SETTLED</span></td><td style="color:#34d399;">${formatToIndianDate(postMaturity.settlementDate)}</td><td style="color:#fbbf24;">${postMaturity.overdueDays} Days / ${postMaturity.recoveryMonths} Month(s)</td><td class="no-print"><button class="btn-edit-sm" onclick="openPostMaturitySettlementEdit('${l.id}')"><i class="fa-solid fa-pen"></i> Edit</button></td></tr>`;
+                postMaturityTableRow = `<tr style="background:rgba(245,158,11,.12);font-weight:700;border:1px solid rgba(245,158,11,.35);"><td style="color:#fbbf24;"><b>SETTLE</b></td><td style="color:#fbbf24;">${formatToIndianDate(postMaturity.settlementDate)}</td><td style="color:#fff;font-weight:800;">₹${Number(postMaturity.actualReceived||0).toLocaleString('en-IN')}<div style="font-size:.62rem;color:#94a3b8;font-weight:400;">Calc ₹${Number(postMaturity.calculatedSettlement||0).toLocaleString('en-IN')} · Recovery ₹${Number(postMaturity.recoveryInterest||0).toLocaleString('en-IN')}</div></td><td><span class="badge-paid">SETTLED</span></td><td style="color:#34d399;">${formatToIndianDate(postMaturity.settlementDate)}</td><td style="color:#fbbf24;">${postMaturity.overdueDays} Days / ${postMaturity.recoveryMonths} Month(s)</td><td class="no-print"><button class="btn-edit-sm" onclick="openPostMaturitySettlementEdit('${mfJsAttr(l.id)}')"><i class="fa-solid fa-pen"></i> Edit</button></td></tr>`;
             }
 
             let postMaturityBottomSummaryBox = "";
@@ -13660,7 +13835,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                         <td><span class="badge-foreclosed">FORECLOSED</span></td>
                         <td style="color:#34d399;">${formatToIndianDate(l.foreclosureData.settlementDate)}</td>
                         <td style="color:#34d399;">Settled Early</td>
-                        <td class="no-print"><button class="btn-edit-sm" onclick="openForecloseModal('${l.id}',true)"><i class="fa-solid fa-pen"></i> Edit</button></td>
+                        <td class="no-print"><button class="btn-edit-sm" onclick="openForecloseModal('${mfJsAttr(l.id)}',true)"><i class="fa-solid fa-pen"></i> Edit</button></td>
                     </tr>
                 `;
             }
@@ -13744,12 +13919,12 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                             <div style="font-size:0.66rem; color:#94a3b8;">Interest</div>
                             <div style="font-weight:800; color:#34d399; font-size:0.95rem;">₹${totalInterestCollected.toLocaleString('en-IN')}</div>
                         </div>
-                        <button type="button" class="no-print" onclick="openPenaltyReceiptsModal('${l.id}')" style="background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.25);border-radius:9px;padding:9px;text-align:center;color:inherit;cursor:pointer;">
+                        <button type="button" class="no-print" onclick="openPenaltyReceiptsModal('${mfJsAttr(l.id)}')" style="background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.25);border-radius:9px;padding:9px;text-align:center;color:inherit;cursor:pointer;">
                             <div style="font-size:0.66rem;color:#94a3b8;">Penalty Received</div>
                             <div style="font-weight:800;color:#fbbf24;font-size:0.95rem;">₹${totalPenaltyCollected.toLocaleString('en-IN')}</div>
                             <div style="font-size:.58rem;color:#fbbf24;margin-top:2px;">View / Edit Receipts</div>
                         </button>
-                        ${totalPenaltyDue>0 ? `<button type="button" class="no-print" onclick="openDuePenaltiesListModal('${l.id}')" style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.24);border-radius:9px;padding:9px;text-align:center;color:inherit;cursor:pointer;">
+                        ${totalPenaltyDue>0 ? `<button type="button" class="no-print" onclick="openDuePenaltiesListModal('${mfJsAttr(l.id)}')" style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.24);border-radius:9px;padding:9px;text-align:center;color:inherit;cursor:pointer;">
                             <div style="font-size:0.66rem;color:#94a3b8;">Penalty Due</div>
                             <div style="font-weight:800;color:#fb7185;font-size:0.95rem;">₹${totalPenaltyDue.toLocaleString('en-IN')}</div>
                             <div style="font-size:.58rem;color:#fb7185;margin-top:2px;">${duePenalties.length} pending · Receive / Edit</div>
@@ -15656,7 +15831,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
             const box=document.getElementById('mf-backup-version-list'), status=document.getElementById('mf-backup-version-status'); if(!box)return;
             box.innerHTML='<div style="padding:14px;text-align:center;color:#94a3b8;">Loading version history…</div>';
             try{const list=await idbListVersionedBackups();if(status)status.textContent=`${list.length} local version${list.length===1?'':'s'} kept · newest first.`;if(!list.length){box.innerHTML='<div style="padding:18px;text-align:center;color:#64748b;">No versioned snapshots yet. A baseline will be created automatically.</div>';return;}
-                box.innerHTML=list.map((v,i)=>{const st=v.state||{},loans=Array.isArray(st.loans)?st.loans.length:0;return `<div class="mf-version-row"><div class="mf-version-meta"><b>${i===0?'Latest · ':''}${financeEsc(v.reason||'AUTO')}</b> · ${new Date(v.createdAt).toLocaleString('en-IN')}<small>${loans} loan account(s) · Version ID ${financeEsc(v.id)}</small></div><div class="mf-version-actions"><button class="btn-header btn-blue" onclick="restoreVersionedBackup('${v.id}')"><i class="fa-solid fa-clock-rotate-left"></i> Restore</button></div></div>`;}).join('');
+                box.innerHTML=list.map((v,i)=>{const loans=v.loanCount;return `<div class="mf-version-row"><div class="mf-version-meta"><b>${i===0?'Latest · ':''}${financeEsc(v.reason||'AUTO')}</b> · ${new Date(v.createdAt).toLocaleString('en-IN')}<small>${loans} loan account(s) · Version ID ${financeEsc(v.id)}</small></div><div class="mf-version-actions"><button class="btn-header btn-blue" onclick="restoreVersionedBackup('${mfJsAttr(v.id)}')"><i class="fa-solid fa-clock-rotate-left"></i> Restore</button></div></div>`;}).join('');
             }catch(e){box.innerHTML=`<div style="padding:14px;color:#f87171;">Version history could not be loaded: ${financeEsc(e.message)}</div>`;if(status)status.textContent='';}
         }
         async function createManualVersionedBackup(){
@@ -15664,8 +15839,10 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
         }
         async function restoreVersionedBackup(id){
             try{
-                const list=await idbListVersionedBackups(), rec=list.find(x=>x.id===id);
+                const targetAtRead=mfSyncTarget(),rec=await mfHistoryRecord(id);
                 if(!rec||!rec.state)throw new Error('Backup version not found or invalid.');
+                await mfVerifyHistory(rec);
+                if(mfLastCommittedSave!==mfSaveRequest || targetAtRead!==mfSyncTarget())throw Error('Save pending or account changed. Check your data before restoring.');
                 if(!confirm(`Restore the backup from ${new Date(rec.createdAt).toLocaleString('en-IN')} (${rec.reason||'AUTO'})? The current data will be saved in Version History. Cloud sync will be requested after the local restore.`))return;
                 if(mfCleanSyncBusy)throw Error('Cloud sync is finishing. Please retry when it completes.');
                 const restored=mfV2SafeClone(rec.state),epoch=mfStateMutationEpoch,save=mfSaveRequest;
@@ -15674,7 +15851,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                 const history={id:'before-local-'+cryptoRandomId(),version:1,createdAt:new Date().toISOString(),reason:'Before local version restore',state:mfCloneStateForPersistence()};
                 mfCleanSyncBusy=true;
                 try{
-                    await idbPutSnapshot(restored,()=>epoch===mfStateMutationEpoch&&save===mfSaveRequest,history);
+                    await idbPutSnapshot(restored,()=>epoch===mfStateMutationEpoch&&save===mfSaveRequest&&targetAtRead===mfSyncTarget(),history);
                     state=restored;mfScaleReinstallStateProxy();mfScaleSetFullDirty();mfResetBorrowingAggregateCache();
                     mfScaleReady=false;mfScaleSearchReady=false;mfScaleLoanMasterSearchIndexReady=false;
                     mfV2ArmBaseline();scheduleFirebasePush();
@@ -15715,11 +15892,15 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
 
         // ================= END ADVANCED MAINTENANCE TOOLS =================
         function downloadJsonBackup(){
-            const dataStr='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(state,null,2));
-            const a=document.createElement('a'); a.href=dataStr;
+            const json=JSON.stringify(state);
+            const blob=new Blob([json],{type:'application/json;charset=utf-8'});
+            if(blob.size>25*1024*1024)alert('The backup exceeds the 25 MB manual import limit. This file will still download. Keep a verified version history copy as well.');
+            const a=document.createElement('a'),url=URL.createObjectURL(blob);
+            a.href=url;
             const dateCode=new Date().toISOString().replace(/[:.]/g,'-');
             a.download=`${(state.bizName||'MicroFinance').replace(/\s+/g,'_')}_SecureBackup_${dateCode}.json`;
-            document.body.appendChild(a);a.click();a.remove();
+            document.body.appendChild(a);
+            try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
         }
 
         // Rev25 data-safety: validate a manual backup before it can replace anything, and
@@ -15734,6 +15915,20 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
             if(!backupLooksValid(candidate)) return fail('The file does not contain a valid loans list and products table.');
             if(Array.isArray(candidate.products)) return fail('The products table is not a valid object.');
             const problems=[], warnings=[], seen=new Set();
+            const validRow=x=>x && typeof x==='object' && !Array.isArray(x);
+            for(const key of ['borrowings','staff','expenses','companyExpenses']){
+                if(candidate[key]==null)continue;
+                if(!Array.isArray(candidate[key]))return fail('Invalid '+key+' list. Restore cancelled to prevent data loss.');
+                const ids=new Set();
+                for(const item of candidate[key]){
+                    if(!validRow(item))return fail('Invalid record in '+key);
+                    const id=String(item.id??'').trim();
+                    if(id && ids.has(id))return fail('Duplicate ID in '+key+': '+id);
+                    if(id)ids.add(id);
+                    const sub=key==='borrowings'?'repayments':key==='staff'?'salaryPayments':null;
+                    if(sub && item[sub]!=null && (!Array.isArray(item[sub])||!item[sub].every(validRow)))return fail('Invalid '+sub+' for '+id);
+                }
+            }
             candidate.loans.forEach((l,idx)=>{
                 if(!l || typeof l!=='object' || Array.isArray(l)){ problems.push('Loan entry #'+(idx+1)+' is not a valid record.'); return; }
                 const id=String(l.id||'').trim();
@@ -15745,7 +15940,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                 if(!productKey) warnings.push(label+' has no linked product.');
                 else if(!Object.prototype.hasOwnProperty.call(candidate.products,productKey) || !candidate.products[productKey])
                     warnings.push(label+' references missing product "'+productKey+'".');
-                if(l.payments!=null && !Array.isArray(l.payments)) problems.push(label+' has an invalid payments list.');
+                if(l.payments!=null && (!Array.isArray(l.payments)||!l.payments.every(validRow))) problems.push(label+' has an invalid payments list.');
                 if(l.pendingParts!=null && !Array.isArray(l.pendingParts)) problems.push(label+' has an invalid partial-payments list.');
             });
             return {problems,warnings};
@@ -15776,14 +15971,17 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                         : '';
                     const message=warningText+'Restore this backup?\n\nFile: '+file.name+'\nLoans: '+loanCount+'\nProducts: '+productCount+'\nBusiness name: '+(normalized.bizName||'—')+'\n\nA snapshot of your CURRENT data will be saved in Version History first.'+(willPublish?'\n\nYou are signed in to Secure Sync: this restored database will also REPLACE the current cloud copy.':'');
                     if(!confirm(message)) return;
-                    let preRestoreSnapshot=false;
+                    if(mfCleanSyncBusy || mfLastCommittedSave!==mfSaveRequest)throw Error('Finish the current save or sync before restoring.');
+                    const epoch=mfStateMutationEpoch, request=mfSaveRequest, target=mfSyncTarget();
+                    const history={id:'before-json-'+cryptoRandomId(),version:1,createdAt:new Date().toISOString(),reason:'Before JSON restore',state:mfCloneStateForPersistence()};
+                    normalizeOperationalPeriods(normalized);normalizeBorrowingCosts(normalized);normalizeCompanyProfile(normalized);
+                    mfCleanSyncBusy=true;
                     try{
-                        const rec=await idbPutVersionedBackup('PRE_RESTORE · Manual JSON restore of '+file.name,true);
-                        preRestoreSnapshot=!!rec;
-                    }catch(snapshotError){ console.warn('Pre-restore Version History snapshot failed',snapshotError); }
-                    if(!preRestoreSnapshot && !confirm('A pre-restore Version History snapshot could not be saved. Restore anyway? The current data may not be recoverable from this device.')) return;
-                    state=normalized; mfScaleReinstallStateProxy(); mfScaleSetFullDirty(); normalizeOperationalPeriods(); normalizeBorrowingCosts();
-                    await idbPutSnapshot();
+                        await idbPutSnapshot(normalized,()=>epoch===mfStateMutationEpoch && request===mfSaveRequest && target===mfSyncTarget(),history);
+                        state=normalized;mfScaleReinstallStateProxy();mfScaleSetFullDirty();mfResetBorrowingAggregateCache();
+                        mfScaleReady=false;mfScaleSearchReady=false;mfScaleLoanMasterSearchIndexReady=false;
+                    }finally{mfCleanSyncBusy=false;}
+                    const preRestoreSnapshot=true;
                     mfV2ArmBaseline(); mfV2MarkDirty();
                     let cloudNote='';
                     if(willPublish){
@@ -16990,11 +17188,15 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                     if(r<3||v==null)continue;
                     let width=0;
                     if(typeof v==='number'&&Number.isFinite(v)){
-                        width=Math.max(16,measure.format(Math.abs(v)).length+5);
+                        width=Math.min(255,Math.max(16,measure.format(Math.abs(v)).length+5));
                     }else if(r===3){
                         const label=String(v);
                         width=Math.min(45,Math.max(...label.split(/\s+/).map(w=>w.length+4),Math.ceil(label.length*.6)+3));
-                    }else if(c===0&&/total/i.test(String(v)))width=Math.min(44,String(v).length+4);
+                    }else if(typeof v==='string'){
+                        const text=v.trim(),longest=text.split(/\s+/).reduce((m,w)=>Math.max(m,w.length),0);
+                        if(c===0&&/total/i.test(text))width=Math.min(52,text.length+4);
+                        else width=Math.min(40,Math.max(longest+3,Math.min(26,text.length+2)));
+                    }
                     if(width>(cols[c]?.wch||0))cols[c]={wch:width};
                 }
             }
@@ -17016,7 +17218,22 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
             }
         }
         function mfExcelAddSheet(wb,name,title,period,headers,rows,widths){ const data=[[title],['Reporting Period',period],[],headers,...mfExecutiveReportTableRows(rows)]; const ws=XLSX.utils.aoa_to_sheet(data); if(widths)ws['!cols']=widths.map(w=>({wch:w})); mfStyleExecutiveSheet(ws,1,4); XLSX.utils.book_append_sheet(wb,ws,name); return ws; }
-        function mfExcelMoneyFormat(wb){ wb.SheetNames.forEach(name=>{const ws=wb.Sheets[name];Object.keys(ws).forEach(k=>{if(k[0]==='!'||!ws[k]||typeof ws[k].v!=='number')return;ws[k].z=name==='01_Executive_Summary'&&/^E\d+$/.test(k)?'0.00%':'#,##0.00';});}); }
+        function mfExcelMoneyFormat(wb){
+            const counts=/^(?:Accounts|Accounts in View|Disbursed Accounts|Rows|Unique Loans|Loans Disbursed in Period|Portfolio Loans|In Rows|Out Rows|Statement Lines|Matched|Unmatched|Source Rows)$/i;
+            for(const name of wb.SheetNames){
+                const ws=wb.Sheets[name],formats=new Map();
+                for(const k of Object.keys(ws)){
+                    const cell=ws[k];
+                    if(typeof cell?.v!=='number')continue;
+                    const match=/^([A-Z]+)(\d+)$/.exec(k);
+                    if(!match)continue;
+                    const col=match[1];
+                    if(!formats.has(col))formats.set(col,counts.test(String(ws[col+'4']?.v||'').trim()));
+                    cell.z=name==='01_Executive_Summary'&&col==='E'?'0.00%':
+                         formats.get(col)&&Number.isInteger(cell.v)?'#,##0':'#,##0.00';
+                }
+            }
+        }
 
         async function exportFullEnterpriseExcel(filters={}){
             try{await mfEnsureXlsxLibrary();}catch(e){alert(e.message||String(e));return;}
@@ -17315,13 +17532,16 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                 for(const table of tables){
                     const box=doc.createElement('div');
                     box.className='mf-fit';
+                    box.tabIndex=0;
+                    box.setAttribute('role','region');
+                    box.setAttribute('aria-label',table.tHead?.rows[0]?.cells[0]?.textContent?.trim()||'Report table');
                     table.before(box);
                     box.appendChild(table);
                     for(const cell of table.querySelectorAll('tbody td:not(.mf-txt),tfoot th:not(.mf-txt)')){
                         if(/^[+\-−₹\d.,%()\s]+$/.test(cell.textContent.trim()))cell.classList.add('mf-value');
                     }
                 }
-                const scales=tables.map(t=>Math.min(1,(t.parentElement.clientWidth-3)/Math.max(1,t.offsetWidth)));
+                const scales=tables.map(t=>Math.min(1,(t.parentElement.clientWidth-3)/Math.max(1,t.offsetWidth,t.scrollWidth)));
                 tables.forEach((t,i)=>{
                     if(scales[i]>0 && scales[i]<.995)t.style.setProperty('--mf-scale',String(Math.max(.01,scales[i]*.985)));
                 });
@@ -17398,6 +17618,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
 .mf-exec-report .mf-fit{min-width:0;max-width:100%}
 @media screen{
  .mf-print-page{max-width:1280px;padding:12px}
+ .mf-exec-report .mf-fit:focus-visible{outline:2px solid #2b679c;outline-offset:2px}
  .mf-exec-report .mf-fit{overflow-x:auto;overscroll-behavior-x:contain;margin-bottom:10px}
  .mf-exec-report:not(.mf-measure) .mf-fit table{font-size:13px;line-height:1.4;margin-bottom:0}
  .mf-exec-report:not(.mf-measure) .mf-fit table :is(td,th){padding:7px 9px;font-size:inherit}
@@ -17413,6 +17634,12 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
 }
 @media print{
  .mf-exec-report .mf-fit{overflow:visible;break-inside:auto}
+ .mf-exec-report :is(h2,h3,h4,thead){break-after:avoid-page}
+ .mf-exec-report tbody tr:last-child{break-before:auto;break-after:avoid-page}
+ .mf-exec-report :is(tfoot,tr.mf-fin-subtotal,tr.mf-fin-total){break-inside:avoid-page}
+ .mf-exec-report table thead{display:table-header-group}
+ .mf-exec-report .mf-fin-table .mf-txt{overflow-wrap:break-word}
+ .mf-exec-report table tbody td:not(.mf-num):not(.mf-value){hyphens:none}
  .mf-exec-report .mf-fit table{zoom:var(--mf-scale,1)}
  .mf-exec-report .mf-fin-group{break-after:avoid}
  .mf-exec-report :is(.mf-fin-total,.mf-fin-subtotal,tfoot){break-before:avoid}
