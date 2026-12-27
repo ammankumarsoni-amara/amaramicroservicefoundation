@@ -2826,6 +2826,76 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
  :is(.table-wrap,.finance-table-wrap,.lender-schedule-table-wrap) :is(.money,.mf-num,.upcoming-amount){white-space:nowrap}
 }
 </style>
+<style id="mf-rev28-layout">
+@media screen{
+ html{scroll-behavior:auto;scrollbar-gutter:stable;scroll-padding-top:var(--mf-nav-inset,10px)}
+ html body .top-header{background-color:var(--bg-body,#0b1220)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+ .main-wrap,.main-wrap>[id^="tab-"],.main-wrap .kpi-card,.header-content>*,.header-top-row>*,.modal-card,.modal-title>*{min-width:0;box-sizing:border-box}
+ .main-wrap .kpi-val,.main-wrap .client-card,.main-wrap .mf-passbook-loan-row{font-variant-numeric:tabular-nums lining-nums}
+ .main-wrap .kpi-val{max-width:100%;line-height:1.25;overflow-wrap:anywhere}
+ .main-wrap .kpi-label,.main-wrap .kpi-sub,.cloud-banner>*,.modal-card .modal-title,.mf-passbook-customer-head,.mf-passbook-loan-title>*{overflow-wrap:anywhere;min-width:0}
+ .main-wrap .tab-btn,.btn-action-group .btn-header{height:auto!important;transform:none!important;line-height:1.25!important}
+ .main-wrap .tab-btn span{text-wrap:balance;overflow-wrap:anywhere}
+ .main-wrap .tab-scroll-wrapper{background-color:var(--bg-body,#0b1220);isolation:isolate}
+ .main-wrap :is(.tab-btn,.btn-header,.btn-edit-sm):focus-visible{outline:2px solid var(--mf-brand,#60a5fa);outline-offset:1px}
+ .main-wrap .client-card{min-width:0;max-width:100%;box-sizing:border-box;isolation:isolate;line-height:1.45}
+ .client-card>.client-header,.client-card>div:last-child,#tab-borrowings>div:first-child{flex-wrap:wrap;gap:10px}
+ .client-card>.client-header>div:first-child{flex:1 1 195px;min-width:0;overflow-wrap:anywhere}
+ .client-card>.client-header>div:last-child{margin-inline-start:auto;max-width:100%}
+ .client-card>div:last-child>div:first-child{min-width:0;flex:1 1 240px;overflow-wrap:anywhere}
+ #borrowings-list-area{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:stretch}
+ #borrowings-list-area>.client-card{display:flex;flex-direction:column;gap:10px;margin:0;padding:16px;border-radius:15px}
+ #borrowings-list-area>.client-card>div{margin:0!important;min-width:0}
+ #borrowings-list-area .client-header{align-items:flex-start}
+ #borrowings-list-area .client-header>div:last-child>span{display:inline-block;white-space:nowrap}
+ #borrowings-list-area .borrow-values{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))!important;gap:8px!important}
+ #borrowings-list-area .borrow-values>div{min-width:0;padding:10px!important;line-height:1.5}
+ #borrowings-list-area .borrow-values b{font-size:.94rem;overflow-wrap:anywhere}
+ #borrowings-list-area .borrow-fees{display:flex;flex-direction:column;gap:3px;line-height:1.5!important;overflow-wrap:anywhere}
+ #borrowings-list-area .borrow-footer{margin-top:auto!important;align-items:center!important;gap:10px;padding-top:12px!important}
+ #borrowings-list-area .borrow-figures{display:flex;flex-wrap:wrap;gap:4px 14px}
+ #borrowings-list-area .borrow-figures span{white-space:nowrap}
+ #borrowings-list-area .client-header>div:last-child>span{max-width:100%}
+ #borrowings-list-area .borrow-values b,#tab-borrowings .borrow-summary .kpi-val{letter-spacing:-.015em}
+ @media(max-width:400px){
+  #tab-borrowings .borrow-summary{grid-template-columns:minmax(0,1fr)!important}
+  #tab-borrowings .borrow-summary>.kpi-card{flex-direction:row!important;align-items:center;flex-wrap:wrap}
+  #tab-borrowings .borrow-summary .kpi-label{flex:1 1 105px}
+  #tab-borrowings .borrow-summary .kpi-val{margin-left:auto}
+ }
+ #borrowings-list-area .borrow-actions{display:flex;flex:1 1 230px;justify-content:flex-end;flex-wrap:wrap;gap:8px;min-width:0}
+ #borrowings-list-area .borrow-actions button{position:static!important;z-index:auto!important;min-height:38px;justify-content:center;max-width:100%;white-space:normal}
+ #tab-borrowings .borrow-summary{grid-template-columns:repeat(3,minmax(0,1fr))!important;align-items:stretch}
+ #tab-borrowings .borrow-summary .kpi-card{display:flex;flex-direction:column;justify-content:space-between;padding:12px!important;gap:6px}
+ .main-wrap .mf-passbook-loan-row,.main-wrap .mf-recovery-group-actions,.modal-card .modal-title{flex-wrap:wrap;row-gap:8px}
+ .main-wrap .mf-passbook-loan-main,.main-wrap .mf-recovery-group-actions{min-width:0!important;max-width:100%;overflow-wrap:anywhere}
+ .main-wrap .mf-passbook-loan-row{row-gap:10px}
+ .modal-card{overscroll-behavior-y:contain;scroll-padding-block:12px}
+ @media(min-width:1080px){#borrowings-list-area{grid-template-columns:repeat(2,minmax(0,1fr))}#borrowings-list-area>:only-child{grid-column:1/-1}}
+ @media(max-width:700px){
+  .main-wrap .tab-shell{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:5px;gap:4px}
+  .main-wrap .tab-shell>.tab-row{display:contents}
+  .main-wrap .tab-shell .tab-btn{flex-direction:column;min-height:52px;gap:4px!important;padding:5px 2px!important;font-size:clamp(.63rem,2.65vw,.74rem)!important}
+  .main-wrap .tab-shell .tab-btn i{font-size:.8rem}
+  .main-wrap .mf-passbook-customer-head{flex-wrap:wrap}
+  .main-wrap .mf-passbook-customer-head>span:nth-child(2){flex-basis:65%!important}
+  .main-wrap .mf-passbook-customer-head>span:last-child{white-space:normal!important;margin-left:auto}
+  .main-wrap .mf-passbook-loan-row{align-items:stretch;flex-wrap:nowrap}
+  .main-wrap .mf-passbook-loan-row .mf-passbook-loan-main{flex:auto!important}
+  .main-wrap .mf-recovery-group-actions{display:flex;width:100%;gap:7px;justify-content:flex-start}
+  .main-wrap .mf-recovery-group-actions .btn-edit-sm{flex:1 1 118px;width:auto;white-space:normal}
+  #borrowings-list-area>.client-card{padding:13px;gap:10px}
+  #borrowings-list-area .borrow-actions button{flex:1 1 115px;min-height:42px}
+  #tab-borrowings .borrow-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #tab-borrowings .borrow-summary .kpi-clickable{grid-column:1/-1;order:1}
+  #tab-borrowings .borrow-summary .kpi-val{font-size:clamp(.85rem,3.6vw,1.05rem)!important}
+  #tab-borrowings .borrow-summary .kpi-label{font-size:.67rem!important}
+  .main-wrap .client-card .client-header>div:last-child{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+ }
+ @media(max-width:359px){.main-wrap .tab-shell{grid-template-columns:repeat(2,minmax(0,1fr))}.main-wrap .tab-shell .tab-btn{flex-direction:row;min-height:42px}}
+ @media(max-height:540px),(max-width:359px){.main-wrap .tab-scroll-wrapper,body .top-header{position:relative!important;top:auto!important}}
+}
+</style>
 </head>
 <body>
 <div id="app-lock-overlay" aria-modal="true" role="dialog" aria-label="App Lock">
@@ -2951,6 +3021,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
         </section>
 
         <!-- Tab Navigation -->
+        <div id="mf-tab-start" style="height:0;order:3" aria-hidden="true"></div>
         <div class="tab-scroll-wrapper">
             <div class="tab-shell">
                 <div class="tab-row tab-row-primary">
@@ -3181,7 +3252,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                 <button class="btn-header btn-blue" onclick="openAddBorrowingModal()"><i class="fa-solid fa-plus"></i> Add Borrowing</button>
             </div>
 
-            <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; margin-bottom:12px;">
+            <div class="borrow-summary" style="display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; margin-bottom:12px;">
                 <div class="kpi-card" style="padding:8px 10px;">
                     <div class="kpi-label" style="font-size:0.62rem;">Capital Taken</div>
                     <div class="kpi-val" style="font-size:1.05rem; color:#60a5fa;" id="borrow-kpi-total">₹0</div>
@@ -7035,7 +7106,20 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
             if(mfSyncAgain && !mfQuotaWait()){mfSyncAgain=false;clearTimeout(mfSyncRetry);mfSyncRetry=setTimeout(()=>mfV2Reconcile('queued').catch(()=>{}),0);}
           }
         }
-        function scheduleFirebasePush(){clearTimeout(mfFirebasePushTimer);mfV2MarkDirty();mfV2SetStatus('Saved on this device · waiting for cloud confirmation. Keep this tab open.',true);mfFirebasePushTimer=setTimeout(()=>mfV2Reconcile('scheduled').catch(e=>mfV2SetStatus(mfV2Error(e,'Automatic sync'),true)),180);}
+        function mfRunPendingUpload(){
+            if(mfFirebasePushTimer===null)return;
+            clearTimeout(mfFirebasePushTimer);
+            mfFirebasePushTimer=null;
+            mfV2Reconcile('scheduled').catch(e=>mfV2SetStatus(mfV2Error(e,'Automatic sync'),true));
+        }
+        function scheduleFirebasePush(){
+            clearTimeout(mfFirebasePushTimer);
+            mfV2MarkDirty();
+            mfV2SetStatus('Saved on this device · waiting for cloud confirmation. Keep this tab open.',true);
+            mfFirebasePushTimer=setTimeout(mfRunPendingUpload,120);
+            if(document.hidden)mfRunPendingUpload();
+        }
+        document.addEventListener('visibilitychange',()=>{if(document.hidden)mfRunPendingUpload();});
         async function pushStateToFirebase(silent=false){
           const retry=!silent && mfDbReady && mfV2LocalStateReady && mfFirebaseUser && mfQuotaPaused() && localStorage.getItem('MF_CLEAR_ALL_DATA_PENDING')!=='1';
           if(retry && (mfCleanSyncBusy || !mfQuotaManualRetry()))return false;
@@ -8162,7 +8246,24 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
             persist();
         }
 
+        // Reserve the measured sticky area for keyboard and in-page navigation.
+        function mfTrackNavigation(){
+            const bars=[document.querySelector('.top-header'),document.querySelector('.tab-scroll-wrapper')].filter(Boolean);
+            const measure=()=>{
+                const height=bars.reduce((h,bar)=>getComputedStyle(bar).position==='sticky'?h+bar.offsetHeight:h,0);
+                document.documentElement.style.setProperty('--mf-nav-inset',(height+10)+'px');
+            };
+            if(typeof ResizeObserver==='function'){
+                const observer=new ResizeObserver(measure);
+                bars.forEach(bar=>observer.observe(bar));
+            }
+            window.addEventListener('resize',measure,{passive:true});
+            measure();
+        }
+        if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mfTrackNavigation,{once:true});
+        else mfTrackNavigation();
         function setTab(tab) {
+            const previous=mfActiveTab;
             const tabs = ['feed','npa','expenses','borrowings','passbook','products','all','phaseb'];
             mfActiveTab = tabs.includes(tab) ? tab : 'feed';
             tab=mfActiveTab;
@@ -8170,7 +8271,10 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                 const panel = document.getElementById('tab-' + t);
                 if (panel) panel.style.display = tab === t ? 'block' : 'none';
                 const btn = document.getElementById('tab-btn-' + t);
-                if (btn) btn.classList.toggle('active', tab === t);
+                if (btn) {
+                    btn.classList.toggle('active', tab === t);
+                    btn.setAttribute('aria-pressed',String(tab===t));
+                }
             });
 
             const growthPanel=document.getElementById('business-growth-panel');
@@ -8179,7 +8283,11 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
             // Paint the tab switch first. Heavy table/list work is intentionally moved to the
             // next animation frame so a phone can acknowledge the first tap immediately.
             if(mfRenderRaf) cancelAnimationFrame(mfRenderRaf);
-            mfRenderRaf=requestAnimationFrame(()=>{mfRenderRaf=requestAnimationFrame(()=>{
+            mfRenderRaf=requestAnimationFrame(()=>{
+                const start=document.getElementById('mf-tab-start');
+                if(previous!==tab && start && start.getBoundingClientRect().top<0 && typeof start.scrollIntoView==='function')
+                    start.scrollIntoView({block:'start',behavior:'auto'});
+                mfRenderRaf=requestAnimationFrame(()=>{
                 mfRenderRaf=0;
                 if (tab === 'npa') { initNpaFilters(); if(!npaFiltersApplied) resetNpaFilters(); }
                 if (tab === 'expenses' && typeof renderExpensesAndStaff==='function') renderExpensesAndStaff();
@@ -10572,13 +10680,14 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
             document.getElementById('modal-borrowing-cost-breakdown').classList.add('active');
         }
 
+        const mfBorrowCardMarkup=new WeakMap();
         function renderBorrowingsList() {
             const div = document.getElementById("borrowings-list-area");
-            div.innerHTML = "";
+            const cards=[];
 
             let totBorrow = 0, totPaidPrin = 0, totPaidIntGst = 0, totUpfront = 0;
 
-            state.borrowings.forEach(b => {
+            state.borrowings.forEach((b,index) => {
                 const upfront = borrowingUpfrontCharges(b);
                 totBorrow += Number(b.amount)||0;
                 totUpfront += upfront;
@@ -10595,9 +10704,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                 const netCapital = Math.max(0, (Number(b.amount)||0) - upfront);
                 const paidFileIntGst = paidI + paidG + (upfront - upfrontGst); // File Charge (incl. its GST) + Interest + Interest GST — matches the top KPI and Cost Breakdown total, no double-count
 
-                const card = document.createElement("div");
-                card.className = "client-card";
-                card.innerHTML = `
+                const markup = `
                     <div class="client-header">
                         <div>
                             <span class="borrow-badge">${financeEsc(b.id)}</span>
@@ -10615,7 +10722,7 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                             </div>
                         </div>
                     </div>
-                    <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin:8px 0; font-size:.72rem;">
+                    <div class="borrow-values" style="display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin:8px 0; font-size:.72rem;">
                         <div style="background:rgba(16,185,129,.08); border:1px solid rgba(16,185,129,.16); border-radius:8px; padding:7px;">
                             <span style="color:#94a3b8;">Net Capital Received</span><br>
                             <b style="color:#34d399;">₹${netCapital.toLocaleString('en-IN')}</b>
@@ -10625,27 +10732,44 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                             <b style="color:#fbbf24;">₹${upfront.toLocaleString('en-IN')}</b>
                         </div>
                     </div>
-                    <div style="font-size:.68rem; color:#94a3b8; line-height:1.55; margin-bottom:8px;">
-                        Processing: ${Number(b.processingFeePct||0).toLocaleString('en-IN',{maximumFractionDigits:2})}% = ₹${Number(b.processingFee||0).toLocaleString('en-IN')} + GST ${Number(b.processingGstPct||0).toLocaleString('en-IN',{maximumFractionDigits:2})}% = ₹${Number(b.processingGst||0).toLocaleString('en-IN')}
-                        &nbsp;·&nbsp; Other: ₹${Number(b.otherCharges||0).toLocaleString('en-IN')} + GST ${Number(b.otherGstPct||0).toLocaleString('en-IN',{maximumFractionDigits:2})}% = ₹${Number(b.otherGst||0).toLocaleString('en-IN')}
+                    <div class="borrow-fees" style="font-size:.68rem; color:#94a3b8; line-height:1.55; margin-bottom:8px;">
+                        <span>Processing: ${Number(b.processingFeePct||0).toLocaleString('en-IN',{maximumFractionDigits:2})}% = ₹${Number(b.processingFee||0).toLocaleString('en-IN')} + GST ${Number(b.processingGstPct||0).toLocaleString('en-IN',{maximumFractionDigits:2})}% = ₹${Number(b.processingGst||0).toLocaleString('en-IN')}
+                        </span><span>Other: ₹${Number(b.otherCharges||0).toLocaleString('en-IN')} + GST ${Number(b.otherGstPct||0).toLocaleString('en-IN',{maximumFractionDigits:2})}% = ₹${Number(b.otherGst||0).toLocaleString('en-IN')}</span>
                     </div>
                     ${(() => { const paidCount=(b.repayments||[]).length; return paidCount>0 ? `<div style="font-size:.68rem;color:#34d399;line-height:1.5;margin-bottom:8px;">Paid till now: <b>${paidCount} installment${paidCount>1?'s':''}</b> · Principal Paid: <b>${mfMoney(paidP)}</b> · File Charge + Interest + GST Paid: <b>${mfMoney(paidFileIntGst)}</b></div>` : `<div style="font-size:.68rem;color:#94a3b8;line-height:1.5;margin-bottom:8px;">No payment recorded yet for this borrowing.</div>`; })()}
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); font-size:0.76rem;">
-                        <div style="color: #94a3b8;">
-                            Taken: <b style="color:#60a5fa;">₹${Number(b.amount||0).toLocaleString('en-IN')}</b> |
-                            Int: <b style="color:#f87171;">₹${paidI.toLocaleString('en-IN')}</b> |
-                            GST: <b style="color:#38bdf8;">₹${paidG.toLocaleString('en-IN')}</b>
+                    <div class="borrow-footer" style="display: flex; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); font-size:0.76rem;">
+                        <div class="borrow-figures" style="color: #94a3b8;">
+                            <span>Taken: <b style="color:#60a5fa;">₹${Number(b.amount||0).toLocaleString('en-IN')}</b></span>
+                            <span>Int: <b style="color:#f87171;">₹${paidI.toLocaleString('en-IN')}</b></span>
+                            <span>GST: <b style="color:#38bdf8;">₹${paidG.toLocaleString('en-IN')}</b></span>
                         </div>
-                        <div style="display:flex;gap:6px;align-items:center;">
-                            <button type="button" class="btn-header btn-blue" style="padding:5px 10px;font-size:.70rem;position:relative;z-index:5;" onclick="event.stopPropagation(); openBorrowingSchedule('${b.id}');"><i class="fa-solid fa-table-list"></i> Installments</button>
-                            <button type="button" class="btn-header btn-blue lender-pay-btn" data-pay-borrow-id="${encodeURIComponent(String(b.id))}" style="padding:6px 11px;font-size:.70rem;position:relative;z-index:9999;pointer-events:auto;touch-action:manipulation;cursor:pointer;"><i class="fa-solid fa-money-bill-transfer"></i> Pay Lender</button>
+                        <div class="borrow-actions">
+                            <button type="button" class="btn-header btn-blue" style="padding:5px 10px;font-size:.70rem;" onclick="event.stopPropagation(); openBorrowingSchedule('${b.id}');"><i class="fa-solid fa-table-list"></i> Installments</button>
+                            <button type="button" class="btn-header btn-blue lender-pay-btn" data-pay-borrow-id="${encodeURIComponent(String(b.id))}" style="padding:6px 11px;font-size:.70rem;pointer-events:auto;touch-action:manipulation;cursor:pointer;"><i class="fa-solid fa-money-bill-transfer"></i> Pay Lender</button>
                         </div>
                     </div>
                 `;
-                div.appendChild(card);
+                let card=div.children[index];
+                if(!card || mfBorrowCardMarkup.get(card)!==markup){
+                    card=document.createElement('div');
+                    card.className='client-card';
+                    card.innerHTML=markup;
+                    mfBorrowCardMarkup.set(card,markup);
+                }
+                cards.push(card);
             });
 
-            if (state.borrowings.length === 0) {
+            if(cards.length){
+                // Keep unchanged controls in place, including keyboard focus.
+                const batch=document.createDocumentFragment();
+                cards.forEach((card,index)=>{
+                    const old=div.children[index];
+                    if(!old)batch.appendChild(card);
+                    else if(old!==card)old.replaceWith(card);
+                });
+                if(batch.childNodes.length)div.appendChild(batch);
+                while(div.children.length>cards.length)div.lastElementChild.remove();
+            }else{
                 div.innerHTML = `
                     <div style="text-align: center; padding: 30px 20px; color: #64748b; background: var(--bg-card); border-radius: 14px; border: 1px dashed var(--border-subtle);">
                         <i class="fa-solid fa-building-columns" style="font-size: 2rem; color: #334155; margin-bottom: 6px;"></i>
@@ -10655,11 +10779,11 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
                 `;
             }
 
-            document.getElementById("borrow-kpi-total").innerText = "₹" + totBorrow.toLocaleString('en-IN');
-            document.getElementById("borrow-kpi-paid-int").innerText = "₹" + totPaidIntGst.toLocaleString('en-IN');
-            document.getElementById("borrow-kpi-rem").innerText = "₹" + (totBorrow - totPaidPrin).toLocaleString('en-IN');
+            document.getElementById("borrow-kpi-total").textContent = "₹" + totBorrow.toLocaleString('en-IN');
+            document.getElementById("borrow-kpi-paid-int").textContent = "₹" + totPaidIntGst.toLocaleString('en-IN');
+            document.getElementById("borrow-kpi-rem").textContent = "₹" + (totBorrow - totPaidPrin).toLocaleString('en-IN');
             const paidLabel = document.querySelector('#borrow-kpi-paid-int')?.parentElement?.querySelector('.kpi-sub');
-            if (paidLabel) paidLabel.innerText = "Interest + GST + Upfront Charges";
+            if (paidLabel) paidLabel.textContent = "Interest + GST + Upfront Charges";
         }
 
         function mfMoney(v) {
@@ -17968,18 +18092,25 @@ document.addEventListener('submit',event=>{
 (function(){
   // Mobile browsers freeze timers/sockets when the app is in the background. When the app comes back to the
   // foreground, reconcile once so (a) edits made just before leaving are pushed and (b) changes made on the other device are pulled.
-  let last=0;
-  const kick=()=>{try{
-    const now=Date.now(); if(now-last<400) return; last=now;
-    if(typeof mfV2Reconcile==='function' && typeof mfV2LocalStateReady!=='undefined' && mfV2LocalStateReady) mfV2Reconcile('foreground').catch(e=>console.warn('foreground sync',e));
-  }catch(e){console.warn('foreground sync guard',e);}};
-  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) kick(); });
-  window.addEventListener('pageshow',kick);
-  window.addEventListener('focus',kick);
+  let last=-Infinity;
+    const kick=(reason='foreground')=>{
+        try{
+            if(typeof mfV2Reconcile!=='function'||typeof mfV2LocalStateReady==='undefined'||!mfV2LocalStateReady)return;
+            const now=performance.now();
+            // A connectivity event always gets a fresh attempt, even after an offline focus event.
+            if(reason==='foreground' && (document.hidden || now-last<400))return;
+            last=now;
+            mfV2Reconcile(reason).catch(e=>{
+                if(reason==='online')mfV2SetStatus(mfV2Error(e,'Reconnection'),true);
+                else console.warn('foreground sync',e);
+            });
+        }catch(e){console.warn('resume sync guard',e);}
+    };
+    document.addEventListener('visibilitychange',()=>{ if(!document.hidden)kick(); });
+    window.addEventListener('pageshow',()=>kick());
+    window.addEventListener('focus',()=>kick());
+    window.addEventListener('online',()=>kick('online'));
 })();
-window.addEventListener('online',()=>{try{
-  if(typeof mfV2Reconcile==='function' && typeof mfV2LocalStateReady!=='undefined' && mfV2LocalStateReady) mfV2Reconcile('online').catch(e=>mfV2SetStatus(mfV2Error(e,'Reconnection'),true));
-}catch(e){console.error('V2 online reconciliation guard',e);}});
 </script>
 
 <script id="amara-final-authority-sync">
