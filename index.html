@@ -2818,6 +2818,21 @@ html.mf-theme-velvet [style*="color:#a78bfa"],html.mf-theme-velvet [style*="colo
   }
 }
 </style>
+<style id="mf34-collection-style">
+#modal-collect [hidden]{display:none!important}
+.mf34-panel{border:1px solid var(--mf-line,var(--border-subtle));padding:12px;border-radius:12px;margin:0 0 12px;background:var(--mf-surface-2,rgba(96,165,250,.07));line-height:1.45;font-size:.78rem}
+#mf34-choice{width:100%;max-width:100%;padding:10px 6px;margin:4px 0 9px;min-height:42px;font-size:.86rem}
+.mf34-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,94px),1fr));gap:6px;margin-bottom:6px}
+.mf34-values span{display:grid;gap:3px;background:var(--mf-surface,rgba(127,141,165,.1));padding:8px;border-radius:8px;font-size:.69rem;min-width:0}
+.mf34-values b,.mf34-line b{font-size:.87rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mf34-values span:last-child{box-shadow:inset 0 -2px #10b981}
+.mf34-line{display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap;margin:6px 0}
+.mf34-note{padding:7px 9px;border-left:3px solid #f59e0b;margin-bottom:6px}
+.mf34-credit{display:block;font-size:.72rem;line-height:1.5;font-variant-numeric:tabular-nums;white-space:normal}
+#modal-bulk-emi .bulk-emi-check-amount{white-space:normal;overflow-wrap:anywhere}
+#modal-bulk-emi .bulk-emi-check-main label{flex-wrap:wrap}
+@media print{.mf34-credit{color:#111!important}}
+</style>
 <style id="rev27-screen">
 @media screen {
  .table-wrap,.finance-table-wrap,.lender-schedule-table-wrap{min-width:0;max-width:100%;overflow-x:auto;scrollbar-gutter:stable;overscroll-behavior-x:contain}
@@ -4062,6 +4077,13 @@ document.addEventListener('DOMContentLoaded',()=>{
                     <div style="display:flex; justify-content:space-between; margin-top:3px;"><span style="color:#94a3b8;">Scheduled Due Date:</span> <b id="pay-scheduled-due-disp" style="color:#fbbf24;">-</b></div>
                 </div>
 
+<div id="mf34-panel" class="mf34-panel">
+<label for="mf34-choice">Choose unpaid EMI · Scheduled date</label>
+<select id="mf34-choice" onchange="mf34Pick()"></select>
+<div id="mf34-info" aria-live="polite"></div>
+<small>Actual receive date defaults to the selected due date. Change it below if different.</small>
+</div>
+<div class="mf34-panel" id="mf34-edit-info" hidden></div>
                 <div id="collect-partial-info" style="display:none; background: rgba(96,165,250,0.08); border:1px dashed rgba(96,165,250,0.35); padding: 9px 11px; border-radius: 9px; margin-bottom: 12px; font-size: 0.78rem; color:#cbd5e1;">
                     <i class="fa-solid fa-circle-info me-1" style="color:#60a5fa;"></i> <span id="collect-partial-status-text">No amount collected yet towards this EMI.</span>
                 </div>
@@ -4119,6 +4141,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 </div>
 
                 <div id="collect-split-box" style="background: rgba(255,255,255,0.04); padding: 9px 12px; border-radius: 9px; font-size: 0.8rem; margin-bottom: 12px;">
+                <div style="font-size:.7rem;margin-bottom:6px;font-weight:700">Scheduled split for the complete EMI</div>
                     <div style="display: flex; justify-content: space-between;"><span>Principal Share:</span> <b style="color: #60a5fa;" id="split-p">₹0</b></div>
                     <div style="display: flex; justify-content: space-between; margin-top: 3px;"><span>Interest Profit:</span> <b style="color: #fbbf24;" id="split-i">₹0</b></div>
                     <div style="display: flex; justify-content: space-between; margin-top: 3px;"><span>Pre-EMI Interest (EMI #1 add-on):</span> <b style="color: #34d399;" id="split-preemi">₹0</b></div>
@@ -4293,7 +4316,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 <div class="mf-ru-col">
                     <div class="mf-ru-panel">
                         <h6>Choose EMI due dates</h6>
-                        <p class="mf-ru-help">Both dates are included. Paid EMIs are skipped. Part-paid EMIs include only the balance. Collection always starts from the oldest unpaid EMI. Each EMI is posted on its own due date.</p>
+                        <p class="mf-ru-help">Both dates are included. Paid EMIs are skipped. Part-paid EMIs include only the balance. Earlier unpaid EMIs outside this range stay outstanding. Each EMI is posted on its own due date.</p>
                         <div class="mf-ru-dates">
                             <div><label for="range-emi-from">From</label><input type="date" id="range-emi-from" onchange="updateRangeEmiPreview()"></div>
                             <div><label for="range-emi-through">Through</label><input type="date" id="range-emi-through" onchange="updateRangeEmiPreview()"></div>
@@ -9551,6 +9574,15 @@ document.addEventListener('DOMContentLoaded',()=>{
                 const preEmiInterest=i===1?mfLoanPreEmiDue(loan):0;
                 rows.push({loan,product:p,no:i,dueDate:due,emi:Number(p.emi)||0,baseEmi:Number(p.emi)||0,totalDue:mfLoanInstallmentAmount(loan,i),preEmiInterest,principal:Number(sp.principal)||0,interest:Number(sp.interest)||0,paid:!!paid,paidRecord:paid||null});
             }
+            const first=rows.find(r=>!r.paid)?.no;
+            for(const pt of loan.pendingParts||[]){
+                const target=rows[(Number(pt.installmentNo)||first)-1];
+                if(target&&!target.paid)target.partialPaid=(target.partialPaid||0)+Number(pt.amount||0);
+            }
+            for(const row of rows){
+                row.partialPaid=mfRuRound2(row.partialPaid||0);
+                row.balanceDue=row.paid?0:Math.max(0,mfRuRound2(row.totalDue-row.partialPaid));
+            }
             return rows;
         }
         // Canonical account status. OVERDUE = one or more unpaid EMIs whose contractual due
@@ -9708,8 +9740,8 @@ document.addEventListener('DOMContentLoaded',()=>{
         }
         // Advanced collection accounting:
         // For every upcoming/current EMI, show ALL earlier unpaid contractual EMIs,
-        // not just the first one. Partial money belongs to the next incomplete EMI
-        // (payments.length + 1) and is deducted only from that installment.
+        // Each earlier EMI retains its own partial credit.
+
         function mfCollectionPreviousItemsForLoan(loan, fromIso, scheduleArg){
             // Reuse the schedule already built for this loan in the current render: this used
             // to rebuild the whole amortisation schedule a second time for every loan.
@@ -9718,13 +9750,13 @@ document.addEventListener('DOMContentLoaded',()=>{
             // every single installment inside the loop below.
             const penaltyByInstallment=new Map();
             (getDuePenalties(loan)||[]).forEach(x=>{const n=Number(x.installmentNum); penaltyByInstallment.set(n,(penaltyByInstallment.get(n)||0)+(Number(x.amount)||0));});
-            const partialTargetNo=payments.length+1;
-            const partialAmount=Math.max(0,getLoanPartialSum(loan));
+
+
             const items=[];
             schedule.forEach(sc=>{
                 if(sc.paid || !sc.dueDate || sc.dueDate>=fromIso) return;
                 const scheduled=Number(sc.totalDue ?? sc.emi)||0;
-                const already=(sc.no===partialTargetNo)?Math.min(partialAmount,scheduled):0;
+                const already=Math.min(Number(sc.partialPaid)||0,scheduled);
                 const balance=Math.max(0,scheduled-already);
                 if(balance<=0) return;
                 const penaltyDue=penaltyByInstallment.get(Number(sc.no))||0;
@@ -9756,7 +9788,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                     if(st==='PENDING') return !r.paid;                    // upcoming + due + overdue
                     if(st==='DUE') return !r.paid && r.dueDate<=todayIso; // due today + overdue
                     return mfUpcomingStatus(r,todayIso)===st;
-                }).map(r=>({...r,upcomingStatus:mfUpcomingStatus(r,todayIso),overdueDays:mfUpcomingOverdueDays(r.dueDate,todayIso)}));
+                }).map(r=>({...mf34NetRow(r),upcomingStatus:mfUpcomingStatus(r,todayIso),overdueDays:mfUpcomingOverdueDays(r.dueDate,todayIso)}));
                 const previous=st==='PAID'?[]:mfCollectionPreviousItemsForLoan(loan,fromIso,schedule).filter(r=>st!=='DUE'||r.dueDate<=todayIso);
 
                 // A closed/matured loan can have no current-range EMI but can still have
@@ -9937,7 +9969,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         function renderUpcomingCollectorSummary(rows){
             const old=document.getElementById('upcoming-collector-summary'); if(old) old.remove();
             const wrap=document.createElement('div'); wrap.id='upcoming-collector-summary'; wrap.className='upcoming-collector-summary';
-            const groups=Object.create(null); rows.forEach(r=>{const key=loanCollectorName(r.loan); (groups[key] ||= {count:0,total:0,due:0,overdue:0,upcoming:0}); groups[key].count++; groups[key].total+=Number(r.emi)||0; if(r.upcomingStatus==='DUE')groups[key].due++; if(r.upcomingStatus==='OVERDUE')groups[key].overdue++; if(r.upcomingStatus==='UPCOMING')groups[key].upcoming++;});
+            const groups=Object.create(null); rows.forEach(r=>{const key=loanCollectorName(r.loan); (groups[key] ||= {count:0,total:0,due:0,overdue:0,upcoming:0}); groups[key].count++; groups[key].total+=Number(r.totalDue??r.emi)||0; if(r.upcomingStatus==='DUE')groups[key].due++; if(r.upcomingStatus==='OVERDUE')groups[key].overdue++; if(r.upcomingStatus==='UPCOMING')groups[key].upcoming++;});
             const entries=Object.entries(groups).sort((a,b)=>b[1].total-a[1].total);
             wrap.innerHTML=`<div class="upcoming-collector-title"><i class="fa-solid fa-user-group"></i> Collector-wise Collection</div>${entries.length?entries.map(([name,g])=>`<div class="upcoming-collector-row"><span><b>${financeEsc(name)}</b><small>${g.count} EMI · ${g.overdue} overdue · ${g.due} due today · ${g.upcoming} upcoming</small></span><strong>₹${g.total.toLocaleString('en-IN')}</strong></div>`).join(''):'<div class="upcoming-collector-empty">No collection entries for the selected filters.</div>'}`;
             const sec=document.getElementById('upcoming-emi-section'), summary=document.getElementById('upcoming-emi-summary'); if(sec&&summary) sec.insertBefore(wrap,summary.nextSibling);
@@ -10095,7 +10127,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         // 3) a full remaining EMI contributes its normal principal + contractual interest (+ first-EMI pre-EMI add-on);
         // 4) only money above the contractual pending amount can become post-maturity recovery interest.
         // This keeps a settlement concession/waiver from being mistaken for revenue.
-        function mfSettlementLedger(loan, actualAmount, c){
+        function mf34LegacySettlement(loan, actualAmount, c){
             const p=state.products[loan.product]||{};
             const tenure=Number(p.tenure)||0;
             const rows=[];
@@ -10175,6 +10207,107 @@ document.addEventListener('DOMContentLoaded',()=>{
             }
             return {rows,principalReceived:Math.max(0,principal),contractualInterestReceived:Math.max(0,interest+preEmi),preEmiReceived:Math.max(0,preEmi),recoveryInterestReceived:Math.min(Math.max(0,Number(c?.recoveryInterest)||0),Math.max(0,settlementRemaining)),contractualApplied:Math.min(Math.max(0,Number(actualAmount)||0),Math.max(0,Number(c?.contractualPending)||0))};
         }
+        function mfSettlementLedger(loan, actualAmount, c){
+            if(!(loan.payments||[]).some(x=>Number(x.installmentNo)>0) &&
+               !(loan.pendingParts||[]).some(x=>Number(x.installmentNo)>0) &&
+               !(loan.postMaturitySettlement?.partialPaymentParts||[]).some(x=>Number(x.installmentNo)>0))
+                return mf34LegacySettlement(loan,actualAmount,c);
+            const p=state.products[loan.product]||{};
+            const tenure=Number(p.tenure)||0;
+            const rows=[];
+            const payments=Array.isArray(loan.payments)?loan.payments:[];
+                        mfScalePaymentCounts.set(String(loan.id),payments.length);
+            const historicalPartial=loan.postMaturitySettlement
+                ? Math.max(0,Number(loan.postMaturitySettlement.partialAmountAlreadyCollected)||0)
+                : Math.max(0,getLoanPartialSum(loan));
+            let settlementRemaining=Math.max(0,Number(actualAmount)||0);
+            let principal=0, interest=0, preEmi=0;
+
+            const schedule=mfLoanScheduleRows(loan);
+            const legacyFirst=schedule.find(r=>!r.paid)?.no;
+            const credits=new Map();
+            const history=loan.postMaturitySettlement?.partialPaymentParts||loan.pendingParts||[];
+            for(const part of history){
+                const no=Number(part.installmentNo)||legacyFirst;
+                credits.set(no,(credits.get(no)||0)+(Number(part.amount)||0));
+            }
+            if(!history.length&&historicalPartial>0)credits.set(legacyFirst,historicalPartial);
+            for(let i=1;i<=tenure;i++){
+                const paid=schedule[i-1]?.paidRecord;
+                if(paid){
+                    rows.push({inst:i,dueDate:mfLoanScheduleDueIso(loan,i),status:'PAID',amount:Number(paid.amount)||0,paidDate:paid.date||'',payment:paid,source:'PAYMENT'});continue;
+                }
+                const partialRemaining=credits.get(i)||0;
+                if(settlementRemaining<=0.005 && !partialRemaining){
+                    rows.push({inst:i,dueDate:mfLoanScheduleDueIso(loan,i),status:'WAIVED',amount:0,paidDate:'',payment:null,source:'WAIVER'});continue;
+                }
+
+
+
+
+
+
+
+
+
+
+                const instSplit=mfInstallmentSplit(loan,i);
+                const basePrincipal=Math.max(0,Number(instSplit.principal)||0);
+                const baseInterest=Math.max(0,Number(instSplit.interest)||0);
+                const pe=i===1?Math.max(0,mfLoanPreEmiDue(loan)):0;
+                const fullDue=basePrincipal+baseInterest+pe;
+                const priorPrincipal=Math.min(partialRemaining,basePrincipal);
+                const priorTotal=Math.min(partialRemaining,fullDue);
+                const remainingContractual=Math.max(0,fullDue-priorTotal);
+                let take=Math.min(settlementRemaining,remainingContractual);
+                const historicalOnly=priorTotal>0;
+                let rowStatus='PENDING';
+                let rowAmount=priorTotal;
+                let source='SETTLEMENT';
+
+                if(take>0){
+                    rowAmount+=take;
+                    if(take>=remainingContractual-0.005){
+                        rowStatus='SETTLED';
+                        // A full contractual installment earns its normal interest, while any
+                        // historical partial is principal-first and therefore earns no interest.
+                        principal+=Math.max(0,basePrincipal-priorPrincipal);
+                        interest+=Math.max(0,baseInterest-Math.max(0,priorTotal-basePrincipal));
+                        preEmi+=Math.max(0,pe-Math.max(0,priorTotal-basePrincipal-baseInterest));
+                    }else{
+                        rowStatus='PARTIAL SETTLEMENT';
+                        // Final settlement money that does not complete an installment is applied principal-first;
+                        // anything beyond that installment's principal is interest actually received. Previously the
+                        // excess was dropped, so cash received did not equal principal + interest in the reports.
+                        const partialPrincipal=Math.min(take,Math.max(0,basePrincipal-priorPrincipal));
+                        principal+=partialPrincipal;
+                        const partialRest=Math.max(0,take-partialPrincipal);
+                const partialInterest=Math.min(partialRest,Math.max(0,baseInterest-Math.max(0,priorTotal-basePrincipal)));
+                        interest+=partialInterest;
+                preEmi+=Math.min(Math.max(0,pe-Math.max(0,priorTotal-basePrincipal-baseInterest)),Math.max(0,partialRest-partialInterest));
+                    }
+                    settlementRemaining=Math.max(0,settlementRemaining-take);
+                }else if(historicalOnly){
+                    rowStatus='PARTIAL';
+                    source='PARTIAL';
+                }
+
+                rows.push({inst:i,dueDate:mfLoanScheduleDueIso(loan,i),status:rowStatus,amount:rowAmount,paidDate:rowAmount>0?(loan.postMaturitySettlement?.settlementDate||''): '',payment:null,source});
+
+
+
+
+
+
+
+
+            }
+
+            if(tenure && rows.length<tenure){
+                for(let i=rows.length+1;i<=tenure;i++) rows.push({inst:i,dueDate:mfLoanScheduleDueIso(loan,i),status:'WAIVED',amount:0,paidDate:'',payment:null,source:'WAIVER'});
+            }
+            return {rows,principalReceived:Math.max(0,principal),contractualInterestReceived:Math.max(0,interest+preEmi),preEmiReceived:Math.max(0,preEmi),recoveryInterestReceived:Math.min(Math.max(0,Number(c?.recoveryInterest)||0),Math.max(0,settlementRemaining)),contractualApplied:Math.min(Math.max(0,Number(actualAmount)||0),Math.max(0,Number(c?.contractualPending)||0))};
+        }
 
         function mfSettlementAllocation(loan, actualAmount, c){
             const ledger=mfSettlementLedger(loan,actualAmount,c);
@@ -10205,7 +10338,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 ? Math.max(0,Number(loan.postMaturitySettlement.partialAmountAlreadyCollected)||0)
                 : getLoanPartialSum(loan);
             const contractualPending=getLoanContractualOutstanding(loan);
-            const scheduledPending=Math.max(0,Array.from({length:Math.max(0,tenure-payments.length)},(_,k)=>mfLoanInstallmentAmount(loan,payments.length+k+1)).reduce((a,v)=>a+(Number(v)||0),0));
+            const scheduledPending=mf34OpenRows(loan).reduce((s,r)=>s+Number(r.totalDue||0),0);
             const totalSplit=mfLoanTotalSplit(loan);
             const totalPrincipal=totalSplit.principal;
             const totalContractualInterest=totalSplit.interest+mfLoanPreEmiDue(loan);
@@ -10238,7 +10371,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             const dateLabel=c.maturityIso?formatToIndianDate(c.maturityIso):'-';
             document.getElementById('pm-calculation-summary').innerHTML=`<div class="mf-settlement-mini"><small>Maturity Date</small><b>${dateLabel}</b></div><div class="mf-settlement-mini"><small>Overdue</small><b style="color:#f87171;">${c.overdueDays} Days / ${c.recoveryMonths} Month${c.recoveryMonths===1?'':'s'}</b></div><div class="mf-settlement-mini"><small>Recovery @ ₹${c.rate.toLocaleString('en-IN')}/month</small><b style="color:#fbbf24;">₹${c.recoveryInterest.toLocaleString('en-IN')}</b></div><div class="mf-settlement-mini"><small>Final Calculated</small><b style="color:#34d399;">₹${c.calculatedSettlement.toLocaleString('en-IN')}</b></div>`;
             const allocPreview=mfSettlementAllocation(loan,actual,c);
-            document.getElementById('pm-working-lines').innerHTML=`<div class="pm-working-line"><span>Pending contractual EMIs</span><b>${c.pendingEmis} × ₹${c.emi.toLocaleString('en-IN')} = ₹${c.scheduledPending.toLocaleString('en-IN')}</b></div>${c.partialCollected>0?`<div class="pm-working-line"><span>Less: partial amount already collected</span><b>− ₹${c.partialCollected.toLocaleString('en-IN')}</b></div>`:''}<div class="pm-working-line"><span>Contractual pending to recover</span><b>₹${c.contractualPending.toLocaleString('en-IN')}</b></div><div class="pm-working-line"><span>Contractual principal in settlement</span><b>₹${allocPreview.principalReceived.toLocaleString('en-IN')}</b></div><div class="pm-working-line"><span>Contractual interest in settlement</span><b>₹${allocPreview.contractualInterestReceived.toLocaleString('en-IN')}</b></div><div class="pm-working-line"><span>Post-maturity recovery</span><b>${c.recoveryMonths} × ₹${c.rate.toLocaleString('en-IN')} = ₹${c.recoveryInterest.toLocaleString('en-IN')}</b></div><div class="pm-working-line"><span>Recovery interest received in actual settlement</span><b>₹${allocPreview.recoveryInterestReceived.toLocaleString('en-IN')}</b></div><div class="pm-working-line pm-working-total"><span>CALCULATED SETTLEMENT</span><b>₹${c.contractualPending.toLocaleString('en-IN')} + ₹${c.recoveryInterest.toLocaleString('en-IN')} = ₹${c.calculatedSettlement.toLocaleString('en-IN')}</b></div><div class="pm-working-line"><span>Settlement waiver (not revenue)</span><b>₹${waiver.toLocaleString('en-IN')}</b></div>`;
+            document.getElementById('pm-working-lines').innerHTML=`<div class="pm-working-line"><span>Pending contractual EMIs</span><b>${c.pendingEmis} EMI(s) · ₹${c.scheduledPending.toLocaleString('en-IN')}</b></div>${c.partialCollected>0?`<div class="pm-working-line"><span>Less: partial amount already collected</span><b>− ₹${c.partialCollected.toLocaleString('en-IN')}</b></div>`:''}<div class="pm-working-line"><span>Contractual pending to recover</span><b>₹${c.contractualPending.toLocaleString('en-IN')}</b></div><div class="pm-working-line"><span>Contractual principal in settlement</span><b>₹${allocPreview.principalReceived.toLocaleString('en-IN')}</b></div><div class="pm-working-line"><span>Contractual interest in settlement</span><b>₹${allocPreview.contractualInterestReceived.toLocaleString('en-IN')}</b></div><div class="pm-working-line"><span>Post-maturity recovery</span><b>${c.recoveryMonths} × ₹${c.rate.toLocaleString('en-IN')} = ₹${c.recoveryInterest.toLocaleString('en-IN')}</b></div><div class="pm-working-line"><span>Recovery interest received in actual settlement</span><b>₹${allocPreview.recoveryInterestReceived.toLocaleString('en-IN')}</b></div><div class="pm-working-line pm-working-total"><span>CALCULATED SETTLEMENT</span><b>₹${c.contractualPending.toLocaleString('en-IN')} + ₹${c.recoveryInterest.toLocaleString('en-IN')} = ₹${c.calculatedSettlement.toLocaleString('en-IN')}</b></div><div class="pm-working-line"><span>Settlement waiver (not revenue)</span><b>₹${waiver.toLocaleString('en-IN')}</b></div>`;
             document.getElementById('pm-waiver').value=waiver.toFixed(2);
             document.getElementById('pm-preview-note').innerHTML=c.overdueDays<=0?`<b style="color:#fbbf24;">Select a settlement date after ${dateLabel}.</b>`:`Settlement date <b>${formatToIndianDate(settleDate)}</b> → ${c.overdueDays} days overdue → <b>${c.recoveryMonths} recovery month(s)</b> → recovery interest <b>₹${c.recoveryInterest.toLocaleString('en-IN')}</b>. Actual received <b>₹${actual.toLocaleString('en-IN')}</b>; waiver/adjustment <b style="color:#fbbf24;">₹${waiver.toLocaleString('en-IN')}</b>.`;
         }
@@ -10431,7 +10564,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                         ? `<span style="font-size:.6rem;color:#34d399;font-weight:800;">MAIN ACCOUNT</span>`
                         : `<span style="font-size:.6rem;color:#94a3b8;font-weight:700;">Linked to Main ${financeEsc(mfResolveMainLoanId(loan))}</span>`;
                     const penaltyText=penaltyPaid>0?`<span style="color:#fbbf24;font-size:.68rem;margin-left:5px;">Internal penalty ₹${penaltyPaid.toLocaleString('en-IN')}</span>`:'';
-                    const partialText=partialCollected>0&&!loan.postMaturitySettlement?`<div style="font-size:.68rem;color:#93c5fd;margin-top:3px;">Partial collected: <b>₹${partialCollected.toLocaleString('en-IN')}</b></div>`:'';
+                    const partialText=partialCollected>0&&!loan.postMaturitySettlement&&!loan.foreclosed?mf34OpenRows(loan).filter(r=>r.partialPaid>0).map(r=>`<div class="mf34-credit">EMI #${r.no} · ${formatToIndianDate(r.dueDate)} · Received ${mfRuMoney(r.partialPaid)} · <b>Due ${mfRuMoney(r.balanceDue)}</b></div>`).join(''):'';
                     return `<div class="mf-passbook-loan-row mf-recovery-loan-row">
                         <div class="mf-passbook-loan-main" style="flex:1;min-width:220px;">
                             <div class="mf-passbook-loan-title"><span class="mf-loan-type-badge">${mfLoanTypeLabel(loan)}</span><span>${financeEsc(loan.id)}</span><span style="color:#cbd5e1;">${financeEsc(prod.name||loan.product||'-')}</span>${statusBadge}</div>
@@ -11544,7 +11677,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                         mfScalePaymentCounts.set(String(loan.id),payments.length);
             let fromDate=loan.disbursalDate||'';
             if(payments.length){
-                const last=payments[payments.length-1];
+            const last=payments.reduce((latest,p)=>!latest||String(p.dueDate||"")>String(latest.dueDate||"")?p:latest,null);
                 fromDate=String(last.dueDate||mfLoanScheduleDueIso(loan,payments.length)||last.date||loan.disbursalDate||'').slice(0,10);
             }
             const toDate=String(settlementDateIso).slice(0,10);
@@ -12270,7 +12403,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             const sourceResult=mfPMReadInlineMeta('rp-mode',Number(due.amount)||0,mode,'IN'); if(!sourceResult.ok)return;
             // The installment this penalty belongs to is already paid — fold the amount into that
             // payment's penalty field now, exactly the moment it enters revenue/reports.
-            const pay = loan.payments[due.installmentNum - 1];
+            const pay = mf34Paid(loan,Number(due.installmentNum));
             if (pay){pay.penalty=(Number(pay.penalty)||0)+Number(due.amount||0);pay._rawPenalty=String(pay.penalty);}
             due.status = 'received';
             due.receivedDate = recDate;
@@ -12286,7 +12419,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             const indexes=new Map(entries.map((r,i)=>[r,i]));
             const rows=mfRecordedPenalties(loan).map(r=>({...r,
                 appliedDate:r.appliedDate||mfPenaltyAppliedDueDate(loan,r.installmentNum,r.receivedDate),
-                _source:indexes.has(r)?'receipt':'payment',_idx:indexes.get(r)??r.installmentNum-1}));
+                _source:indexes.has(r)?'receipt':'payment',_idx:indexes.get(r)??loan.payments.indexOf(mf34Paid(loan,Number(r.installmentNum)))}));
             return rows.sort((a,b)=>String(a.receivedDate||a.appliedDate||'').localeCompare(String(b.receivedDate||b.appliedDate||'')));
         }
 
@@ -12305,7 +12438,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:4px;color:#94a3b8;">
                         <span>Received ${formatToIndianDate(r.receivedDate)} · ${financeEsc(r.mode||'-')}</span>
                         <span>
-                            <button type="button" class="btn-edit-sm" onclick="openEditPenaltyModal('${mfJsAttr(loan.id)}',${Number(r.installmentNum)-1})" style="padding:3px 7px;">Edit</button>
+                            ${mf34Paid(loan,Number(r.installmentNum))?`<button type="button" class="btn-edit-sm" onclick="openEditPenaltyModal('${mfJsAttr(loan.id)}',${loan.payments.indexOf(mf34Paid(loan,Number(r.installmentNum)))})" style="padding:3px 7px;">Edit</button>`:''}
                             <button type="button" class="btn-edit-sm" onclick="deletePenaltyReceipt('${mfJsAttr(loan.id)}',${i})" style="padding:3px 7px;background:#3f1d2e;color:#fb7185;">Delete</button>
                         </span>
                     </div>
@@ -12321,7 +12454,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             const loan=state.loans.find(l=>l.id===loanId); if(!loan)return;
             const rows=getPenaltyReceiptRows(loan); const r=rows[rowIdx]; if(!r)return;
             if(!confirm(`Delete penalty receipt of ₹${Number(r.amount||0).toLocaleString('en-IN')} for EMI #${r.installmentNum}?`))return;
-            const pay=loan.payments[Number(r.installmentNum)-1];
+            const pay=mf34Paid(loan,Number(r.installmentNum));
             if(pay){pay.penalty=Math.max(0,(Number(pay.penalty)||0)-Number(r.amount||0));pay._rawPenalty=String(pay.penalty);}
             if(r._source==='receipt' && Array.isArray(loan.penaltyReceipts)){
                 loan.penaltyReceipts.splice(Number(r._idx),1);
@@ -12362,106 +12495,255 @@ document.addEventListener('DOMContentLoaded',()=>{
 
         // ================== END DEFERRED PENALTY LEDGER ==================
 
-        // Converts as many completed installments out of loan.pendingParts into loan.payments as
-        // the collected amount allows (handles a single big advance payment covering several future
-        // EMIs in one go). Each finalized payment keeps a `.parts` breakdown of exactly which partial
-        // contributions (with their own dates/amounts/modes) made it up, for a full audit trail.
-        function reconcilePartialQueue(loan, prod) {
-            if (!loan.pendingParts) loan.pendingParts = [];
-            const EPS = 0.0000001;
-            while (loan.pendingParts.length && loan.payments.length<Number(prod.tenure)) {
-                const instNum = loan.payments.length + 1;
-                const installmentDue = mfLoanInstallmentAmount(loan, instNum);
-                const queuedTotal = loan.pendingParts.reduce((s, x) => s + (Number(x.amount)||0), 0);
-                if (!(installmentDue>0) || queuedTotal < installmentDue - EPS) break;
-                let need = installmentDue;
-                const consumed = [];
-                while (need > EPS && loan.pendingParts.length) {
-                    const part = loan.pendingParts[0];
-                    if (part.amount <= need + EPS) {
-                        consumed.push({ date: part.date, amount: part.amount, mode: part.mode, paymentMeta: part.paymentMeta||null });
-                        need -= part.amount;
-                        loan.pendingParts.shift();
-                    } else {
-                        const remainder=Number((part.amount-need).toFixed(2));
-                        let paidMeta=part.paymentMeta||null, remainingMeta=paidMeta;
-                        if(paidMeta?.components?.length){
-                            const split=mfBulkAllocateMixedMeta([{totalDue:need},{totalDue:remainder}],paidMeta);
-                            if(split.ok)[paidMeta,remainingMeta]=split.metas;
-                            else {
-                                // Preserve the original legacy evidence without attributing it twice.
-                                const legacy=paidMeta;
-                                paidMeta={mode:'Source allocation unresolved',transactionAmount:need,originalPaymentMeta:legacy};
-                                remainingMeta={mode:'Source allocation unresolved',transactionAmount:remainder,originalPaymentMeta:legacy};
-                                part.mode='Source allocation unresolved';
-                            }
-                        }else if(paidMeta){
-                            paidMeta=mfBulkCloneMetaForAmount(paidMeta,need,instNum);
-                            remainingMeta=mfBulkCloneMetaForAmount(remainingMeta,remainder,instNum+1);
-                        }
-                        consumed.push({date:part.date,amount:need,mode:part.mode,paymentMeta:paidMeta});
-                        part.amount=remainder;part.paymentMeta=remainingMeta;
-                        need = 0;
+
+        // Rev34: the physical array index identifies a receipt, never its contractual EMI.
+        function mf34Number(loan,index){
+            const pay=loan.payments?.[index];
+            if(Number(pay?.installmentNo)>0)return Number(pay.installmentNo);
+            const due=String(pay?.dueDate||'').slice(0,10);
+            if(!due || due===mfLoanScheduleDueIso(loan,index+1))return index+1;
+            return mfLoanScheduleRows(loan).find(r=>r.dueDate===due)?.no||index+1;
+        }
+        function mf34Paid(loan,no){
+            return mfPaymentForInstallment(loan,no,mfLoanScheduleDueIso(loan,no));
+        }
+        function mf34NetRow(r){
+            return {...r,contractDue:r.totalDue,totalDue:r.paid?r.totalDue:r.balanceDue};
+        }
+        function mf34OpenRows(loan){return mfLoanScheduleRows(loan).filter(r=>!r.paid);}
+        function mf34Check(loan){
+            if(!loan || loan.foreclosed || loan.postMaturitySettlement)throw Error('This account is closed or settled.');
+            const rows=mfLoanScheduleRows(loan);
+            if(rows.filter(r=>r.paid).length!==(loan.payments||[]).length)throw Error('An existing receipt does not match a unique due date. Review the loan audit first.');
+            const byNo=new Map(rows.map(r=>[r.no,r]));
+            const first=rows.find(r=>!r.paid)?.no;
+            for(const pt of loan.pendingParts||[]){
+                const r=byNo.get(Number(pt.installmentNo)||first);
+                if(!r||r.paid||!(Number(pt.amount)>0)||!Number.isFinite(Number(pt.amount))||r.balanceDue<=0)
+                    throw Error('Unmatched partial credit. Check this account before collecting.');
+            }
+            return rows;
+        }
+        const mf34Sessions=new Map();
+        function mf34Stamp(loan){return JSON.stringify([loan,state.products[loan.product]]);}
+        function mf34Start(key,loan){
+            try{mf34Check(loan);mf34Sessions.set(key,mf34Stamp(loan));return true;}
+            catch(error){alert(error.message);return false;}
+        }
+        function mf34Fresh(key,loan){
+            if(loan && mf34Sessions.get(key)===mf34Stamp(loan))return true;
+            alert('The loan or its receipts changed. Reopen collection and check the latest balance.');return false;
+        }
+        function mf34Parts(loan,rows){
+            const first=rows.find(r=>!r.paid)?.no;
+            return (loan.pendingParts||[]).map(p=>({...p,installmentNo:Number(p.installmentNo)||first}));
+        }
+        // Stage all receipt and penalty edits before replacing any live array.
+        function mf34Apply(loan,entries,edit=null){
+            const rows=mf34Check(loan), first=rows.find(r=>!r.paid)?.no;
+            const work={...loan,payments:[...(loan.payments||[])],pendingParts:mf34Parts(loan,rows),
+                penaltyReceipts:[...(loan.penaltyReceipts||[])],duePenalties:[...(loan.duePenalties||[])]};
+            const touched=new Set(),money=mfRuRound2;
+            const legacyNo=Number(loan.pendingPenaltyNo)||first;
+            if(edit){
+                const {index,paidIndex,no,part}=edit;
+                if(paidIndex>=0){
+                    const pay=work.payments[paidIndex];
+                    if(!pay?.parts?.[index]||mf34Number(loan,paidIndex)!==no)throw Error('Receipt changed. Reopen the statement.');
+                    const parts=pay.parts.map((p,i)=>({...i===index?part:p,installmentNo:no}));
+                    const sum=money(parts.reduce((t,p)=>t+Number(p.amount),0));
+                    if(sum>Number(pay.amount)+0.005)throw Error('This would overpay the installment. Record any excess against another EMI.');
+                    if(Math.abs(sum-Number(pay.amount))<0.005){
+                        work.payments[paidIndex]={...pay,parts,date:mf34FinalDate(parts),installmentNo:no,
+                            mode:parts.length===1?part.mode:pay.mode,paymentMeta:mf34Meta(parts)};
+                    }else{
+                        if(Number(pay.penalty)>0)throw Error('This completed EMI has a received penalty. Correct its penalty separately before reopening the EMI.');
+                        if(!confirm('Reducing this receipt will reopen EMI #'+no+' and leave the difference outstanding. Continue?'))return false;
+                        work.payments=work.payments.map((p,i)=>({...p,installmentNo:mf34Number(loan,i)}));
+                        work.payments.splice(paidIndex,1);
+                        work.pendingParts.push(...parts);
                     }
-                }
-                const dueIso = mfLoanScheduleDueIso(loan, instNum);
-                const lastPart = consumed[consumed.length - 1];
-                const sameEmiReceipts=(loan.penaltyReceipts||[]).filter(r=>r.partialReceipt && Number(r.installmentNum)===instNum);
-                const latestReceipt=sameEmiReceipts.reduce((last,r)=>!last||String(r.receivedDate)>String(last.receivedDate)?r:last,null);
-                loan.payments.push({
-                    date: lastPart.date,
-                    dueDate: dueIso,
-                    amount: installmentDue,
-                    penalty: (Number(loan.pendingPenalty)||0)+sameEmiReceipts.reduce((n,r)=>n+(Number(r.amount)||0),0),
-                    mode: consumed.length > 1 ? `Partial Payments (${consumed.length} parts combined)` : (consumed[0].mode || 'Cash'),
-                    principal: mfInstallmentSplit(loan, instNum).principal,
-                    interest: mfInstallmentSplit(loan, instNum).interest,
-                    preEmiInterest: instNum===1 ? mfLoanPreEmiDue(loan) : 0,
-                    parts: consumed,
-                    paymentMeta: consumed.length===1 ? (consumed[0].paymentMeta||null) : {mode:'Mixed',channel:'MIXED',direction:'IN',components:consumed.map((part)=>({amount:Number(part.amount)||0,mode:part.mode,paymentMeta:part.paymentMeta||null}))},
-                    penaltyAppliedDate: mfPenaltyAppliedDueDate(loan,instNum,loan.pendingPenaltyAppliedDate || lastPart.date),
-                    penaltyReceivedDate: loan.pendingPenalty > 0 ? lastPart.date : latestReceipt?.receivedDate||null,
-                    penaltyReceivedMode: loan.pendingPenalty > 0 ? (consumed.length > 1 ? `Partial Payments (${consumed.length} parts combined)` : (consumed[0].mode || 'Cash')) : latestReceipt?.mode||null
-                });
-                if (loan.pendingPenalty > 0) {
-                    if (!loan.penaltyReceipts) loan.penaltyReceipts = [];
-                    loan.penaltyReceipts.push({installmentNum:instNum,amount:Number(loan.pendingPenalty)||0,appliedDate:mfPenaltyAppliedDueDate(loan,instNum,loan.pendingPenaltyAppliedDate||lastPart.date),receivedDate:lastPart.date,mode:consumed.length>1?`Partial Payments (${consumed.length} parts combined)`:(consumed[0].mode||'Cash'),status:'received'});
-                }
-                loan.pendingPenalty = 0;
-                loan.pendingPenaltyAppliedDate = null;
-                if (loan.pendingDuePenalty > 0) {
-                    addDuePenalty(loan, instNum, loan.pendingDuePenalty, loan.pendingDuePenaltyAppliedDate || lastPart.date);
-                    loan.pendingDuePenalty = 0;
-                    loan.pendingDuePenaltyAppliedDate = null;
+                }else{
+                    if(work.pendingParts[index]?.installmentNo!==no)throw Error('Receipt changed. Please reopen.');
+                    work.pendingParts[index]={...part,installmentNo:no};touched.add(no);
                 }
             }
+            for(const e of entries){
+                const r=rows[e.no-1];
+                if(!r||r.paid||!Number.isFinite(e.amount)||!(e.amount>0)||!mfValidIsoDate(e.date))throw Error('Invalid or already paid EMI. Recheck the date and amount.');
+                const pt={date:e.date,amount:e.amount,mode:e.mode,paymentMeta:e.meta||null,installmentNo:e.no,_rawAmount:String(e.amount)};
+                if(e.penalty>0){
+                    const appliedDate=mfPenaltyAppliedDueDate(loan,e.no,e.date);
+                    if(e.timing==='DUE')pt.deferredPenalty=e.penalty;
+                    else work.penaltyReceipts.push({installmentNum:e.no,appliedDate,receivedDate:e.date,amount:e.penalty,mode:e.mode,status:'received',partialReceipt:true,
+                        paymentMeta:e.meta?{...e.meta,transactionId:(e.meta.transactionId||'TXN')+'-PEN',transactionAmount:e.penalty}:null});
+                }
+                work.pendingParts.push(pt);touched.add(e.no);
+            }
+            for(const no of touched){
+                const r=rows[no-1],due=Number(r.totalDue);
+                const parts=work.pendingParts.filter(p=>p.installmentNo===no);
+                const sum=money(parts.reduce((t,p)=>t+Number(p.amount),0));
+                if(!Number.isFinite(sum)||sum>due+0.005)throw Error('Amount exceeds the remaining balance of EMI #'+no+'.');
+                if(sum<due-0.005)continue;
+                const date=mf34FinalDate(parts);
+                const penalties=work.penaltyReceipts.filter(p=>Number(p.installmentNum)===no);
+                const legacy=no===legacyNo?Number(loan.pendingPenalty)||0:0;
+                if(legacy>0){
+                    const receipt={installmentNum:no,amount:legacy,appliedDate:mfPenaltyAppliedDueDate(loan,no,date),receivedDate:date,mode:parts.at(-1).mode,status:'received'};
+                    work.penaltyReceipts.push(receipt);penalties.push(receipt);
+                }
+                const deferred=parts.reduce((t,pt)=>t+(Number(pt.deferredPenalty)||0),0)+(no===legacyNo?Number(loan.pendingDuePenalty)||0:0);
+                if(deferred>0)addDuePenalty(work,no,money(deferred),r.dueDate);
+                if(no===legacyNo){work.pendingPenalty=0;work.pendingDuePenalty=0;work.pendingPenaltyAppliedDate=null;work.pendingDuePenaltyAppliedDate=null;}
+                const received=penalties.reduce((t,p)=>t+Number(p.amount||0),0);
+                const last=penalties.slice().sort((a,b)=>String(a.receivedDate).localeCompare(String(b.receivedDate))).at(-1);
+                const pay={installmentNo:no,date,dueDate:r.dueDate,amount:due,principal:r.principal,interest:r.interest,preEmiInterest:r.preEmiInterest,
+                    mode:parts.length>1?'Partial Payments ('+parts.length+' parts combined)':parts[0].mode,paymentMeta:mf34Meta(parts),
+                    penalty:received,penaltyAppliedDate:received||deferred?r.dueDate:null,penaltyReceivedDate:last?.receivedDate||null,penaltyReceivedMode:last?.mode||null};
+                if(parts.length>1)pay.parts=parts.map(({deferredPenalty,...pt})=>pt);
+                work.payments.push(pay);
+                work.pendingParts=work.pendingParts.filter(p=>p.installmentNo!==no);
+            }
+            const total=l=>[...l.payments,...(l.pendingParts||[])].reduce((t,p)=>t+Number(p.amount),0);
+            const expected=total(loan)+entries.reduce((t,e)=>t+e.amount,0)+(edit?edit.part.amount-Number(edit.old.amount):0);
+            if(!Number.isFinite(expected)||Math.abs(expected-total(work))>0.005)throw Error('Receipt total mismatch. No changes saved.');
+            loan.pendingParts=work.pendingParts;
+            loan.payments=work.payments;
+            if(work.duePenalties.length!==(loan.duePenalties||[]).length)loan.duePenalties=work.duePenalties;
+            if(work.penaltyReceipts.length!==(loan.penaltyReceipts||[]).length)loan.penaltyReceipts=work.penaltyReceipts;
+            if(loan.pendingPenalty||loan.pendingDuePenalty){
+                for(const k of ['pendingPenalty','pendingDuePenalty','pendingPenaltyAppliedDate','pendingDuePenaltyAppliedDate'])loan[k]=work[k]??null;
+                loan.pendingPenaltyNo=work.pendingPenalty||work.pendingDuePenalty?legacyNo:null;
+            }
+            return true;
+        }
+        function mf34FinalDate(parts){return parts.reduce((d,p)=>p.date>d?p.date:d,'');}
+        function mf34Meta(parts){
+            if(parts.length===1)return parts[0].paymentMeta||null;
+            return {mode:'Mixed',channel:'MIXED',direction:'IN',components:parts.map(p=>({amount:Number(p.amount),mode:p.mode,paymentMeta:p.paymentMeta||null}))};
+        }
+        function mf34Save(loan,entries,edit){
+            try{return mf34Apply(loan,entries,edit);}catch(error){alert(error.message);return false;}
+        }
+        function addPartialPayment(id,amount,date,mode,penalty,timing,meta=null,startNo=1){
+            const loan=state.loans.find(l=>l.id===id);
+            const rows=mf34OpenRows(loan).filter(r=>r.no>=startNo);
+            const sim=mfRuAllocateFifo(loan,rows,amount).items.filter(it=>it.fromNew>0);
+            if(!sim.length || Math.abs(sim.reduce((s,it)=>s+it.fromNew,0)-amount)>0.005){
+                alert('Amount exceeds the balance from the selected EMI onward. Earlier dues were left untouched.');return false;
+            }
+            let metas=[meta];
+            if(sim.length>1){
+                if(meta?.components?.length){
+                    const split=mfBulkAllocateMixedMeta(sim.map(it=>({totalDue:it.fromNew})),meta);
+                    if(!split.ok){alert(split.reason||'Check mixed payment amounts.');return false;}
+                    metas=split.metas;
+                }else metas=sim.map(it=>mfBulkCloneMetaForAmount(meta,it.fromNew,it.no));
+            }
+            return mf34Save(loan,sim.map((it,i)=>({no:it.no,amount:it.fromNew,date,mode,meta:metas[i],penalty:i?0:penalty,timing})));
         }
 
-        // Adds one partial/advance payment amount to the queue and reconciles it immediately.
-        // `penalty`, if any, accumulates against the loan and is attached to whichever installment
-        // completes next — same as the Full EMI penalty, it is never shown on the client-facing PDF.
-        // `penaltyTiming` mirrors the Full EMI 'NOW'/'DUE' choice: 'NOW' folds it straight into that
-        // installment's penalty (counted in revenue immediately); 'DUE' logs it to the deferred
-        // penalty ledger instead, once the installment it belongs to actually completes.
-        function addPartialPayment(loanId, amount, date, mode, penalty, penaltyTiming, paymentMeta=null) {
-            const loan = state.loans.find(l => l.id === loanId);
-            const prod = loan && state.products[loan.product];
-            if (!loan || !prod || !(amount > 0)) return;
-            if (!loan.pendingParts) loan.pendingParts = [];
-            loan.pendingParts.push({ date: date, amount: Number(amount), mode: mode, paymentMeta: paymentMeta||null, _rawAmount: String(amount) });
-            if (penaltyTiming === 'DUE') {
-                loan.pendingDuePenalty = (loan.pendingDuePenalty || 0) + (Number(penalty) || 0);
-                loan.pendingDuePenaltyAppliedDate = mfPenaltyAppliedDueDate(loan, loan.payments.length + 1, date);
-            } else if(Number(penalty)>0){
-                const installmentNum=loan.payments.length+1;
-                const appliedDate=mfPenaltyAppliedDueDate(loan,installmentNum,date);
-                loan.penaltyReceipts||=[];
-                loan.penaltyReceipts.push({installmentNum,appliedDate,receivedDate:date,amount:Number(penalty),mode,
-                    status:'received',partialReceipt:true,paymentMeta:paymentMeta ? {...paymentMeta,
-                    transactionId:(paymentMeta.transactionId||'TXN')+'-PEN',transactionAmount:Number(penalty)} : null});
-            }
-            reconcilePartialQueue(loan, prod);
-        }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
         // Shows the ACTUAL payment mode(s) an installment was collected in — "Cash", "UPI / GPay /
         // PhonePe", "Bank Transfer", or "Cash + UPI" etc. — never a generic Online/Offline label.
@@ -12556,10 +12838,11 @@ document.addEventListener('DOMContentLoaded',()=>{
                     <span style="color:#94a3b8;"><b style="color:#fff;">#${i + 1}</b> · ${formatToIndianDate(pt.date)}</span>
                     <span style="color:#64748b; font-size:0.75rem;">${mfEscText(pt.mode || 'Cash')}</span>
                     <b style="color:#34d399;">₹${Number(pt.amount).toLocaleString('en-IN')}</b>
+                ${loan.foreclosed||loan.postMaturitySettlement?'':`<button type="button" class="btn-edit-sm" onclick="mf34Edit('${mfJsAttr(loanId)}',${i},${idx})">Edit</button>`}
                 </div>
             `).join('');
             document.getElementById('payment-parts-body').innerHTML = `
-                <div style="font-size:0.82rem; color:#94a3b8; margin-bottom:10px;">Installment <b style="color:#fff;">#${idx + 1}</b> for <b style="color:#fff;">${mfEscText(loan.name)}</b> was collected in <b style="color:#60a5fa;">${pay.parts.length} parts</b>:</div>
+                <div style="font-size:0.82rem; color:#94a3b8; margin-bottom:10px;">Installment <b style="color:#fff;">#${mf34Number(loan,idx)}</b> for <b style="color:#fff;">${mfEscText(loan.name)}</b> was collected in <b style="color:#60a5fa;">${pay.parts.length} parts</b>:</div>
                 ${rows}
                 <div style="display:flex; justify-content:space-between; padding:10px; margin-top:6px; border-top:1px dashed rgba(255,255,255,0.12); font-size:0.9rem;">
                     <b style="color:#fff;">Total Collected</b>
@@ -12626,6 +12909,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         function openBulkEmiModal(id, mode='ALL'){
             const loan=state.loans.find(l=>l.id===id);
             if(!loan) return;
+            if(!mf34Start('bulk',loan))return;
             document.getElementById('bulk-emi-loan-id').value=id;
             document.getElementById('bulk-emi-name').innerText=loan.name||'-';
             document.getElementById('bulk-emi-id').innerText=loan.id||'-';
@@ -12655,7 +12939,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 if(commonModeGroup) commonModeGroup.style.display='block';
                 const rows=getBulkEmiCandidates();
                 const total=rows.reduce((sum,r)=>sum+(Number(r.totalDue ?? r.emi)||0),0);
-                if(allSummary){ allSummary.style.display='block'; allSummary.innerHTML=`<b>ONE-CLICK COLLECTION</b><br><span style="color:#a7f3d0;">${rows.length} unpaid EMI(s) will be recorded on their original due dates.</span><br><span style="font-size:.72rem;color:#94a3b8;">Total contractual EMI value: ₹${total.toLocaleString('en-IN')}</span>`; }
+                if(allSummary){ allSummary.style.display='block'; allSummary.innerHTML=`<b>ONE-CLICK COLLECTION</b><br><span style="color:#a7f3d0;">${rows.length} unpaid EMI(s) will be recorded on their original due dates.</span><br><span style="font-size:.72rem;color:#94a3b8;">Balance to collect: ₹${total.toLocaleString('en-IN')}</span>${rows.filter(r=>r.partialPaid).map(r=>`<div class="mf34-credit">#${r.no} · ${mfRuMoney(r.partialPaid)} received · ${mfRuMoney(r.balanceDue)} due</div>`).join('')}`; }
             } else {
                 if(manual) manual.style.display='block';
                 if(commonMode) commonMode.style.display='none';
@@ -12741,7 +13025,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             const id=document.getElementById('bulk-emi-loan-id')?.value;
             const loan=state.loans.find(l=>l.id===id);
             if(!loan) return [];
-            return mfLoanScheduleRows(loan).filter(r=>!r.paid);
+            return mfLoanScheduleRows(loan).filter(r=>!r.paid).map(mf34NetRow);
         }
 
         function bulkDateParts(isoDate){
@@ -12783,7 +13067,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                         <input type="checkbox" class="bulk-emi-check" data-emi-no="${r.no}" onchange="handleBulkEmiCheck(this)" aria-label="Select EMI #${r.no}">
                         <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0;min-width:0;">
                             <span style="font-weight:800;color:#fff;">EMI #${r.no}</span>
-                            <span class="bulk-emi-check-amount">₹${Number(r.totalDue ?? r.emi).toLocaleString('en-IN')}${Number(r.preEmiInterest||0)>0?` including Pre-EMI Interest ₹${Number(r.preEmiInterest).toLocaleString('en-IN')}`:''}</span>
+                    <span class="bulk-emi-check-amount">${mfRuMoney(r.balanceDue)} due${r.partialPaid?`<span class="mf34-credit">${mfRuMoney(r.partialPaid)} received of ${mfRuMoney(r.contractDue)}</span>`:r.preEmiInterest?` · Includes ${mfRuMoney(r.preEmiInterest)} pre-EMI`:''}</span>
                         </label>
                     </div>
                     <div class="bulk-emi-cell">
@@ -12808,23 +13092,23 @@ document.addEventListener('DOMContentLoaded',()=>{
         }
 
         function handleBulkEmiCheck(el){
-            // The ledger stores installments by installment number, so manual collection must
-            // remain continuous from the first unpaid EMI. If a later EMI is ticked, automatically
-            // include every earlier unpaid EMI rather than producing a misleading empty-selection error.
-            const rows=getBulkEmiCandidates();
-            const no=Number(el?.dataset?.emiNo);
-            if(!el || !no) return;
-            if(el.checked){
-                rows.filter(r=>Number(r.no)<=no).forEach(r=>{
-                    const cb=document.querySelector(`.bulk-emi-check[data-emi-no="${r.no}"]`);
-                    if(cb) cb.checked=true;
-                });
-            }else{
-                rows.filter(r=>Number(r.no)>=no).forEach(r=>{
-                    const cb=document.querySelector(`.bulk-emi-check[data-emi-no="${r.no}"]`);
-                    if(cb) cb.checked=false;
-                });
-            }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
             updateBulkEmiPreview();
         }
 
@@ -12832,7 +13116,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             const id=document.getElementById('bulk-emi-loan-id')?.value;
             const loan=state.loans.find(l=>l.id===id);
             if(!loan) return [];
-            const rows=mfLoanScheduleRows(loan);
+            const rows=mfLoanScheduleRows(loan).map(mf34NetRow);
             const mode=document.getElementById('bulk-emi-mode')?.value||'ALL';
             if(mode==='ALL') return rows.filter(r=>!r.paid).map(r=>({...r,collectionMode:document.getElementById('bulk-emi-payment-mode')?.value||'Cash',collectionPaymentDate:r.dueDate}));
             const selected=[...document.querySelectorAll('#bulk-emi-checklist .bulk-emi-check')]
@@ -12841,11 +13125,11 @@ document.addEventListener('DOMContentLoaded',()=>{
                 .filter(Number.isFinite)
                 .sort((a,b)=>a-b);
             if(!selected.length) return [];
-            // Preserve the existing ledger rule: selected EMIs must start at the first unpaid EMI
-            // and continue without gaps. The UI auto-fills earlier unpaid boxes when a later box is ticked.
-            const firstUnpaid=rows.find(r=>!r.paid)?.no;
-            const sequential=Number.isFinite(firstUnpaid) && selected.every((n,i)=>n===Number(firstUnpaid)+i);
-            if(!sequential) return [];
+
+
+
+
+
             return rows.filter(r=>!r.paid && selected.includes(Number(r.no))).map(r=>{
                 const sel=document.querySelector(`.bulk-emi-row-mode[data-emi-no="${r.no}"]`);
                 return {...r,collectionMode:sel?.value||'Cash',collectionPaymentDate:getBulkRowDate(r.no)};
@@ -12853,13 +13137,14 @@ document.addEventListener('DOMContentLoaded',()=>{
         }
 
         function updateBulkEmiPreview(){
+            if(window.mf34RefreshSource)window.mf34RefreshSource('bulk-emi-payment-mode');
             updateBulkMixedHelp();
             const box=document.getElementById('bulk-emi-preview'); if(!box) return;
             const rows=getSelectedBulkEmis();
             const mode=document.getElementById('bulk-emi-mode')?.value||'ALL';
             const checkedCount=document.querySelectorAll('.bulk-emi-check:checked').length;
             if(!rows.length){
-                if(mode==='MANUAL' && checkedCount) box.innerHTML='<span style="color:#f87171;font-weight:800;">Select EMIs continuously from the first unpaid EMI.</span>';
+                if(mode==='MANUAL' && checkedCount) box.innerHTML='<span style="color:#f87171;font-weight:800;">Select an unpaid EMI.</span>';
                 else box.innerHTML='<span style="color:#f87171;font-weight:800;">No EMI selected.</span>';
                 return;
             }
@@ -12874,7 +13159,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 const label=m==='UPI'?'UPI':m==='Bank Transfer'?'Bank Transfer (NEFT / RTGS / IMPS)':m==='Bank Cheque'?'Cheque / Demand Draft':m==='Cash + UPI (Both)'?'Mixed Payment (multiple components)':'Cash';
                 return label;
             }).join(' · ');
-            box.innerHTML=`<div><b>${rows.length}</b> EMI(s) selected${mode==='ALL'?' for one-click collection':''}.</div><div style="margin-top:4px;">Scheduled due dates · ${formatToIndianDate(dates[0])} → ${formatToIndianDate(dates[dates.length-1])} · Total ₹${total.toLocaleString('en-IN')}</div><div style="margin-top:4px;color:#94a3b8;">Each selected EMI has its own actual paid date · Mode(s): ${modeSummary}</div>`;
+            box.innerHTML=`<div><b>${rows.length}</b> EMI(s) selected${mode==='ALL'?' for one-click collection':''}.</div><div style="margin-top:4px;">Scheduled due dates · ${formatToIndianDate(dates[0])} → ${formatToIndianDate(dates[dates.length-1])} · Balance to collect ₹${total.toLocaleString('en-IN')}</div><div style="margin-top:4px;color:#94a3b8;">Each selected EMI has its own actual paid date · Mode(s): ${modeSummary}</div>`;
         }
 
         function confirmBulkEmiCollection(){
@@ -12882,13 +13167,14 @@ document.addEventListener('DOMContentLoaded',()=>{
             const loan=state.loans.find(l=>l.id===id);
             const prod=loan?state.products[loan.product]:null;
             if(!loan || !prod) return;
+            if(!mf34Fresh('bulk',loan))return;
             const mode=document.getElementById('bulk-emi-mode')?.value||'ALL';
             const rows=getSelectedBulkEmis();
             if(rows.reduce((n,r)=>n+Number(r.totalDue||0),0)-getLoanPending(loan)>0.005){
                 alert('Selected installments exceed the remaining balance. Include the existing partial credit by using Partial / Advance for the amount still due.');
                 return;
             }
-            if(!rows.length){ alert(mode==='MANUAL' && document.querySelectorAll('.bulk-emi-check:checked').length ? 'Please select due dates continuously from the first unpaid EMI.' : 'Please select at least one unpaid due date.'); return; }
+            if(!rows.length){ alert(mode==='MANUAL' && document.querySelectorAll('.bulk-emi-check:checked').length ? 'Check selected unpaid installments.' : 'Please select at least one unpaid due date.'); return; }
             if(mode==='MANUAL'){
                 const invalid=rows.find(r=>!r.collectionPaymentDate);
                 if(invalid){ alert(`Please select a valid Actual Paid Date for EMI #${invalid.no}.`); return; }
@@ -12918,7 +13204,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 }
                 prepared.push({...r,_sourceMeta:meta});
             }
-            prepared.forEach(r=>{const paymentDate=r.collectionPaymentDate||r.dueDate;loan.payments.push({date:paymentDate,dueDate:r.dueDate,amount:Number(r.totalDue)||Number(r.emi)||0,penalty:0,mode:r.collectionMode||'Cash',paymentMeta:r._sourceMeta,principal:Number(r.principal)||0,interest:Number(r.interest)||0,preEmiInterest:Number(r.preEmiInterest)||0});});
+            if(!mf34Save(loan,prepared.map(r=>({no:r.no,amount:r.balanceDue,date:r.collectionPaymentDate||r.dueDate,mode:r.collectionMode||'Cash',meta:r._sourceMeta}))))return;
             closeModal('modal-bulk-emi');
             persist();
             renderFeed();
@@ -12927,10 +13213,10 @@ document.addEventListener('DOMContentLoaded',()=>{
         }
 
         // ================= RANGE EMI & LUMP SUM PAYMENT =================
-        // Range EMI and Lump Sum Payment both post through addPartialPayment(), the same
-        // pending queue used by Partial / Advance. The queue is consumed oldest unpaid EMI
-        // first, so outstanding balance, principal / interest split, payment-source metadata,
-        // reports and the customer statement stay fully consistent with the rest of the book.
+        // Range uses the selected dates. Lump sum uses the oldest unpaid balance first.
+
+
+
         function mfRuRound2(v){ return Math.round((Number(v)||0)*100)/100; }
         function mfRuMoney(v){ return '₹'+Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2}); }
         function mfRuLoan(idField){
@@ -12968,16 +13254,16 @@ document.addEventListener('DOMContentLoaded',()=>{
             btn.setAttribute('aria-expanded',show?'true':'false');
             btn.textContent=(show?'▾':'▸')+' '+btn.textContent.replace(/^[▾▸]\s*/,'');
         }
-        // Simulates the real pending-queue order (oldest unpaid EMI first) for previews only.
+        // Each receipt is credited only to its own contractual installment.
         function mfRuAllocateFifo(loan, rows, newAmount){
             const EPS=0.005;
-            let creditLeft=Math.max(0,mfRuRound2(getLoanPartialSum(loan)));
+
             let newLeft=mfRuRound2(newAmount);
             const items=[];
             (rows||[]).forEach(r=>{
                 const due=Math.max(0,mfRuRound2(r.totalDue ?? r.emi));
-                const creditUsed=Math.min(due,creditLeft);
-                creditLeft=mfRuRound2(creditLeft-creditUsed);
+                const creditUsed=Math.min(due,Number(r.partialPaid)||0);
+
                 const afterCredit=Math.max(0,mfRuRound2(due-creditUsed));
                 const fromNew=Math.min(afterCredit,newLeft);
                 newLeft=mfRuRound2(newLeft-fromNew);
@@ -13013,17 +13299,22 @@ document.addEventListener('DOMContentLoaded',()=>{
             if(from>through) return {ok:false,reason:'From date must be on or before Through date.'};
             const first=unpaid[0];
             if(through<first.dueDate) return {ok:false,reason:`No unpaid EMI is due through ${formatToIndianDate(through)}. The oldest unpaid EMI is due on ${formatToIndianDate(first.dueDate)}.`};
-            // Collection must start from the oldest unpaid EMI, so earlier unpaid EMIs are included.
-            const rows=unpaid.filter(r=>r.dueDate<=through);
-            const total=mfRuRound2(rows.reduce((s,r)=>s+(Number(r.totalDue??r.emi)||0),0));
-            const credit=Math.max(0,mfRuRound2(getLoanPartialSum(loan)));
-            const toCollect=Math.max(0,Math.min(total,mfRuRound2(total-credit)));
-            return {ok:true,rows,credit,toCollect,earlierIncluded:from>first.dueDate,firstUnpaidDue:first.dueDate};
+            const rows=unpaid.filter(r=>r.dueDate>=from&&r.dueDate<=through);
+            if(!rows.length)return {ok:false,reason:'No unpaid installments in the selected dates.'};
+            const credit=mfRuRound2(rows.reduce((n,r)=>n+r.partialPaid,0));
+            const toCollect=mfRuRound2(rows.reduce((n,r)=>n+r.balanceDue,0));
+            return {ok:true,rows,credit,toCollect,skipped:from>first.dueDate,firstUnpaidDue:first.dueDate};
+
+
+
+
+
         }
         function openRangeEmiModal(id){
             const loan=state.loans.find(l=>l.id===id);
             if(!loan) return;
             if(loan.foreclosed || loan.postMaturitySettlement){ alert('This loan account is already closed or settled. Collection is not allowed.'); return; }
+            if(!mf34Start('range',loan))return;
             const unpaid=mfLoanScheduleRows(loan).filter(r=>!r.paid);
             if(!unpaid.length){ alert('All contractual EMIs are already recorded for this loan.'); return; }
             document.getElementById('range-emi-loan-id').value=id;
@@ -13054,6 +13345,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             updateRangeEmiPreview();
         }
         function updateRangeEmiPreview(){
+            if(window.mf34RefreshSource)window.mf34RefreshSource('range-emi-payment-mode');
             const loan=mfRuLoan('range-emi-loan-id'); if(!loan) return;
             mfRuUpdateMixedHelp('range');
             if(typeof window.mfPMRefreshMixedSummary==='function') window.mfPMRefreshMixedSummary('range-emi-payment-mode');
@@ -13082,21 +13374,21 @@ document.addEventListener('DOMContentLoaded',()=>{
                 <div class="mf-ru-count">${sel.rows.length} EMI${sel.rows.length===1?'':'s'} · To collect</div>
                 <div class="mf-ru-total">${mfRuMoney(sel.toCollect)}</div>
                 <div class="mf-ru-split">
-                    <div><span>Principal</span><b>${mfRuMoney(principal)}</b></div>
-                    <div><span>Interest${preEmi>0?' (incl. Pre-EMI)':''}</span><b>${mfRuMoney(mfRuRound2(interest+preEmi))}</b></div>
+                    <div><span>Scheduled principal</span><b>${mfRuMoney(principal)}</b></div>
+                    <div><span>Scheduled interest${preEmi>0?' (incl. Pre-EMI)':''}</span><b>${mfRuMoney(mfRuRound2(interest+preEmi))}</b></div>
                     <div><span>Due = pay date</span><b>${formatToIndianDate(sel.rows[0].dueDate)} → ${formatToIndianDate(sel.rows[sel.rows.length-1].dueDate)}</b></div>
                 </div>
                 <div class="mf-ru-meta" style="margin-top:7px;">Each EMI is saved as a separate receipt dated on its own due date.</div>
                 ${sel.credit>0?`<div class="mf-ru-avail"><span>Partial already collected (adjusted)</span><b>${mfRuMoney(sel.credit)}</b></div>`:''}
                 <div class="mf-ru-avail"><span>Available after this entry</span><b>${mfRuMoney(afterEntry)}</b></div>
-                ${sel.earlierIncluded?`<div class="mf-ru-warn">Earlier unpaid EMI(s) from ${formatToIndianDate(sel.firstUnpaidDue)} are included. Collection must start from the oldest unpaid EMI so the ledger stays continuous.</div>`:''}
+                ${sel.skipped?`<div class="mf-ru-warn">Earlier dues starting ${formatToIndianDate(sel.firstUnpaidDue)} will remain outstanding.</div>`:''}
             `;
             review.innerHTML=sim.items.map(it=>{
                 const subParts=[];
                 if(it.creditUsed>0.005) subParts.push(`${mfRuMoney(it.creditUsed)} already collected`);
                 if(it.fromNew>0.005) subParts.push(`${mfRuMoney(it.fromNew)} now · Pay date ${formatToIndianDate(it.dueDate)} (due date)`);
                 if(!subParts.length) subParts.push('Already covered by partial credit');
-                return `<div class="mf-ru-review-row"><div><b>EMI #${it.no}</b> · ${formatToIndianDate(it.dueDate)}<small>${subParts.join(' · ')}</small></div><span class="mf-ru-amt">${mfRuMoney(it.totalDue)}</span></div>`;
+                return `<div class="mf-ru-review-row"><div><b>EMI #${it.no}</b> · ${formatToIndianDate(it.dueDate)}<small>${subParts.join(' · ')}</small></div><span class="mf-ru-amt">${mfRuMoney(it.fromNew)}</span></div>`;
             }).join('');
             if(toggle) toggle.textContent=`▾ Review installments (${sel.rows.length})`;
             if(sel.toCollect>0){
@@ -13111,11 +13403,11 @@ document.addEventListener('DOMContentLoaded',()=>{
             const prod=loan?state.products[loan.product]:null;
             if(!loan||!prod){ alert('Loan account or product not found.'); return; }
             if(loan.foreclosed || loan.postMaturitySettlement){ alert('This loan account is already closed or settled. Collection is not allowed.'); return; }
-            // Normalize any stale partial balance that already covers the next EMI before this entry.
-            const firstUnpaidNow=mfLoanScheduleRows(loan).find(r=>!r.paid);
-            if(firstUnpaidNow && getLoanPartialSum(loan) >= Number(firstUnpaidNow.totalDue??firstUnpaidNow.emi)-0.005){
-                reconcilePartialQueue(loan,prod);
-            }
+            if(!mf34Fresh('range',loan))return;
+
+
+
+
             const sel=getRangeEmiSelection();
             if(!sel.ok){ alert(sel.reason||'Select a valid due-date range.'); return; }
             const amount=mfRuRound2(sel.toCollect);
@@ -13145,13 +13437,13 @@ document.addEventListener('DOMContentLoaded',()=>{
             }else{
                 targets.forEach((it,i)=>metaByNo.set(Number(it.no),mfBulkCloneMetaForAmount(meta,it.fromNew,i)));
             }
-            // One receipt per selected EMI, dated on that EMI's own due date. The FIFO queue
-            // completes each installment in order, so every payment record keeps its own date,
-            // mode, source split and note while all statements and reports stay consistent.
-            targets.forEach(it=>{
-                const rowMeta=metaByNo.get(Number(it.no))||meta;
-                addPartialPayment(loan.id,it.fromNew,it.dueDate,mode,0,'NOW',rowMeta);
-            });
+            if(!mf34Save(loan,targets.map(it=>({no:it.no,amount:it.fromNew,date:it.dueDate,mode,meta:metaByNo.get(it.no)||meta}))))return;
+
+
+
+
+
+
             mfRuAfterCollection(loan,'modal-range-emi');
         }
 
@@ -13159,6 +13451,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         function openLumpSumModal(id){
             const loan=state.loans.find(l=>l.id===id);
             if(!loan) return;
+            if(!mf34Start('lump',loan))return;
             const pending=Math.max(0,mfRuRound2(getLoanPending(loan)));
             if(!(pending>0.005)){ alert('This loan account has no remaining balance to collect.'); return; }
             document.getElementById('lump-emi-loan-id').value=id;
@@ -13218,6 +13511,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             const prod=loan?state.products[loan.product]:null;
             if(!loan||!prod){ alert('Loan account or product not found.'); return; }
             if(loan.foreclosed || loan.postMaturitySettlement){ alert('This loan account is already closed or settled. Collection is not allowed.'); return; }
+            if(!mf34Fresh('lump',loan))return;
             const pending=Math.max(0,mfRuRound2(getLoanPending(loan)));
             if(!(pending>0.005)){ alert('This loan account has no remaining balance to collect.'); return; }
             const amount=mfRuRound2(parseFloat(document.getElementById('lump-emi-amount')?.value));
@@ -13230,13 +13524,97 @@ document.addEventListener('DOMContentLoaded',()=>{
             if(!sourceResult.ok) return;
             const meta=mfRuNoteMeta(sourceResult.meta, document.getElementById('lump-emi-note')?.value);
             if(!mfRuConfirmDuplicateReceipt(loan,payDate,amount)) return;
-            addPartialPayment(loan.id, amount, payDate, mode, 0, 'NOW', meta);
+            if(!addPartialPayment(loan.id, amount, payDate, mode, 0, 'NOW', meta))return;
             mfRuAfterCollection(loan,'modal-lump-sum');
         }
         // ================= END RANGE EMI & LUMP SUM PAYMENT =================
 
         // Collect Modal with Dual Dates
         let currentCollectSuggestedPenalty = 0;
+
+        let mf34Editing=null;
+        function mf34Pick(){
+            const loan=state.loans.find(l=>l.id===document.getElementById('pay-loan-id').value);
+            if(!loan)return;
+            const picker=document.getElementById('mf34-choice');
+            const rows=mf34OpenRows(loan), r=rows.find(x=>x.no===Number(picker.value));
+            if(!r)return;
+            setDmyValues('pay-due',r.dueDate);
+            setDmyValues('pay-rec',r.dueDate);
+            document.getElementById('pay-penalty').value=0;
+            updatePenaltyModeVisibility();
+            document.getElementById('pay-scheduled-due-disp').textContent='#'+r.no+' · '+formatToIndianDate(r.dueDate);
+            document.getElementById('split-p').textContent=mfRuMoney(r.principal);
+            document.getElementById('split-i').textContent=mfRuMoney(r.interest);
+            document.getElementById('split-preemi').textContent=mfRuMoney(r.preEmiInterest);
+            const previous=rows.filter(x=>x.no<r.no);
+            const list=mf34Parts(loan,rows).map((pt,i)=>pt.installmentNo===r.no?
+              `<div class="mf34-line"><span>${formatToIndianDate(pt.date)} · ${mfEscText(pt.mode||'Cash')} · <b>${mfRuMoney(pt.amount)}</b></span><button type="button" class="btn-edit-sm" onclick="mf34Edit('${mfJsAttr(loan.id)}',${i})">Edit</button></div>`:'').join('');
+            document.getElementById('mf34-info').innerHTML=`<div class="mf34-values"><span>EMI<b>${mfRuMoney(r.totalDue)}</b></span><span>Received<b>${mfRuMoney(r.partialPaid)}</b></span><span>Balance<b>${mfRuMoney(r.balanceDue)}</b></span></div>${previous.length?`<div class="mf34-note">EMI #${previous[0].no} · ${formatToIndianDate(previous[0].dueDate)}${previous.length>1?' and '+(previous.length-1)+' more':''} will remain unpaid.</div>`:''}${list}`;
+            setCollectMode(document.getElementById('pay-mode-type').value||'FULL');
+        }
+        function mf34Setup(loan,edit=false){
+            mf34Editing=null;
+            document.getElementById('mf34-panel').hidden=edit;
+            document.getElementById('mf34-edit-info').hidden=true;
+            document.getElementById('pay-penalty-label').closest('.form-group').hidden=false;
+            const picker=document.getElementById('mf34-choice');
+            picker.disabled=edit;
+            if(!edit){
+                picker.replaceChildren(...mf34OpenRows(loan).map(r=>new Option('EMI #'+r.no+'  ·  '+formatToIndianDate(r.dueDate)+'  ·  '+mfRuMoney(r.balanceDue)+' due',String(r.no))));
+            }
+        }
+        function mf34Edit(id,index,paidIndex=-1){
+            const loan=state.loans.find(l=>l.id===id);
+            if(!mf34Start('pay',loan))return;
+            const paid=paidIndex>=0?loan.payments[paidIndex]:null;
+            const pt=paidIndex>=0?paid?.parts?.[index]:loan.pendingParts?.[index];
+            if(!pt){alert('The receipt changed. Refresh the statement.');return;}
+            const no=paid?mf34Number(loan,paidIndex):Number(pt.installmentNo)||mf34OpenRows(loan)[0]?.no;
+            const r=mfLoanScheduleRows(loan)[no-1];
+            if(!r)return;
+            const el=id=>document.getElementById(id);
+            closeModal('modal-payment-parts');
+            mf34Setup(loan,true);
+            mf34Editing={index,paidIndex,no,old:pt};
+            el('pay-loan-id').value=id;el('pay-edit-idx').value='';
+            el('collect-modal-title').textContent='Edit partial receipt · EMI #'+no;
+            el('collect-submit-btn').textContent='Save receipt changes';
+            el('collect-mode-toggle-row').style.display='none';
+            el('pay-name-display').textContent=loan.name;el('pay-id-display').textContent=id;
+            el('pay-mode-type').value='PARTIAL';
+            el('pay-scheduled-due-disp').textContent=formatToIndianDate(r.dueDate)+' · #'+no;
+            setDmyValues('pay-due',r.dueDate);setCollectionDueDateReadOnly(true);
+            setDmyValues('pay-rec',pt.date);
+            el('pay-amount').value=pt.amount;
+            el('pay-amount-label').textContent='Corrected receipt amount (₹) *';
+            el('pay-penalty').value=0;setPenaltyTiming('NOW');
+            el('pay-penalty-label').closest('.form-group').hidden=true;
+            for(const key of ['collect-split-box','collect-partial-info','collect-full-only-fields'])el(key).style.display='none';
+            const mode=el('pay-mode');
+            if(window.mfPMResetInline)mfPMResetInline('pay-mode');
+            mode.value=pt.mode||'Cash';
+            if(!mode.value)mode.value=/upi|phonepe|gpay/i.test(pt.mode)?'UPI':/bank/i.test(pt.mode)?'Bank Transfer':'';
+            if(pt.paymentMeta && window.mfPMSetInlineMeta)mfPMSetInlineMeta('pay-mode',pt.paymentMeta);
+            else if(window.mfPMUpdateInline)mfPMUpdateInline('pay-mode');
+            const box=el('mf34-edit-info');box.hidden=false;
+            const max=mfRuRound2(Number(pt.amount)+(paid?0:r.balanceDue));
+            box.textContent='Original '+mfRuMoney(pt.amount)+' · Maximum '+mfRuMoney(max)+'. Only this receipt will change. Penalties are separate.';
+            el('modal-collect').classList.add('active');
+        }
+        function mf34SubmitPart(loan,amount,date,mode,meta){
+            const edit=mf34Editing;
+            if(!edit||!mode||!mfValidIsoDate(date)){alert('Check receipt date and payment mode.');return;}
+            const old=edit.old;
+            if(!confirm('Replace '+mfRuMoney(old.amount)+' on '+formatToIndianDate(old.date)+' with '+mfRuMoney(amount)+' on '+formatToIndianDate(date)+' for EMI #'+edit.no+'?'))return;
+            const paymentMeta=meta?{...meta,transactionId:old.paymentMeta?.transactionId||meta.transactionId,transactionAmount:amount}:null;
+            const part={...old,amount,date,mode,paymentMeta,_rawAmount:String(amount)};
+            if(!mf34Save(loan,[],{...edit,part}))return;
+            mf34Editing=null;
+            mfRuAfterCollection(loan,'modal-collect');
+        }
+
+
         function setCollectionDueDateReadOnly(readOnly){
             ['pay-due-day','pay-due-month','pay-due-year'].forEach(id=>{ const el=document.getElementById(id); if(el) el.disabled=!!readOnly; });
         }
@@ -13246,6 +13624,9 @@ document.addEventListener('DOMContentLoaded',()=>{
             const prod = loan ? state.products[loan.product] : null;
             if (!loan || !prod) { alert('Loan account or product not found. Refresh the list and try again.'); return; }
 
+            if(!mf34Start('pay',loan))return;
+            if(!mf34OpenRows(loan).length){alert('All installments are already recorded.');return;}
+            mf34Setup(loan);
             document.getElementById("pay-loan-id").value = loan.id;
             document.getElementById("pay-edit-idx").value = "";
             document.getElementById("collect-modal-title").innerText = "Collect Installment & Penalty";
@@ -13253,15 +13634,15 @@ document.addEventListener('DOMContentLoaded',()=>{
             document.getElementById("collect-mode-toggle-row").style.display = "flex";
             document.getElementById("pay-name-display").innerText = loan.name;
             document.getElementById("pay-id-display").innerText = loan.id;
-            const nextInstNo = loan.payments.length + 1;
-            const nextTotalDue = mfLoanInstallmentAmount(loan, nextInstNo);
-            const nextPreEmi = nextInstNo===1 ? mfLoanPreEmiDue(loan) : 0;
-            document.getElementById("pay-amount").value = nextTotalDue;
+
+
+
+
             document.getElementById("pay-mode").value = "Cash"; if(window.mfPMResetInline)mfPMResetInline('pay-mode');
-            const nextSplit = mfInstallmentSplit(loan, nextInstNo);
-            document.getElementById("split-p").innerText = "₹" + nextSplit.principal;
-            document.getElementById("split-i").innerText = "₹" + nextSplit.interest;
-            const splitPre=document.getElementById("split-preemi"); if(splitPre) splitPre.innerText = "₹" + nextPreEmi.toLocaleString("en-IN");
+
+
+
+
             
             document.getElementById("pay-penalty").value = 0;
             currentCollectSuggestedPenalty = prod.penalty || 0;
@@ -13269,15 +13650,17 @@ document.addEventListener('DOMContentLoaded',()=>{
             setPenaltyTiming('NOW');
             updatePenaltyModeVisibility();
 
-            const paidCount = loan.payments.length;
-            const nextDueIso = mfLoanScheduleDueIso(loan, paidCount + 1);
-
-            document.getElementById("pay-scheduled-due-disp").innerText = formatToIndianDate(nextDueIso) + ` (EMI #${paidCount + 1})`;
-            setDmyValues("pay-due", nextDueIso);
             setCollectionDueDateReadOnly(true);
-            setDmyValues("pay-rec", mfIsoToday());
+            document.getElementById('pay-mode-type').value=mode==='PARTIAL'?'PARTIAL':'FULL';
+            mf34Pick();
 
-            setCollectMode(mode === 'PARTIAL' ? 'PARTIAL' : 'FULL');
+
+
+
+
+
+
+
             document.getElementById("modal-collect").classList.add("active");
         }
 
@@ -13288,11 +13671,15 @@ document.addEventListener('DOMContentLoaded',()=>{
             const loan = state.loans.find(l => l.id === loanId);
             const pay = loan && loan.payments[idx];
             if (!pay) return;
+            if(!mf34Start('pay',loan))return;
+            if(pay.parts?.length){showPaymentParts(loanId,idx);return;}
+            mf34Setup(loan,true);
+            const inst=mf34Number(loan,idx);
             const prod = state.products[loan.product] || {};
 
             document.getElementById("pay-loan-id").value = loanId;
             document.getElementById("pay-edit-idx").value = idx;
-            document.getElementById("collect-modal-title").innerText = `Edit Installment #${idx + 1}`;
+            document.getElementById("collect-modal-title").innerText = `Edit Installment #${inst}`;
             document.getElementById("collect-submit-btn").innerText = "✓ Save Changes";
             document.getElementById("collect-mode-toggle-row").style.display = "none";
             document.getElementById("pay-name-display").innerText = loan.name;
@@ -13307,12 +13694,14 @@ document.addEventListener('DOMContentLoaded',()=>{
             document.getElementById("btn-suggest-pen").innerText = `Apply ₹${currentCollectSuggestedPenalty}`;
             setPenaltyTiming('NOW');
 
-            const contractualDueIso = mfLoanScheduleDueIso(loan, idx + 1);
-            document.getElementById("pay-scheduled-due-disp").innerText = formatToIndianDate(contractualDueIso) + ` (EMI #${idx + 1})`;
+            const contractualDueIso = mfLoanScheduleDueIso(loan, inst);
+            document.getElementById("pay-scheduled-due-disp").innerText = formatToIndianDate(contractualDueIso) + ` (EMI #${inst})`;
             setDmyValues("pay-due", contractualDueIso);
             setCollectionDueDateReadOnly(true);
             setDmyValues("pay-rec", pay.date);
-            document.getElementById("pay-mode").value = pay.mode && ['Cash','UPI','GPay','PhonePe','Bank Transfer','Other','Bank','Cash + UPI (Both)','Cash + UPI / Bank Transfer / Cheque (Mixed)'].includes(pay.mode) ? pay.mode : 'Cash';
+            const modeSelect=document.getElementById("pay-mode");
+            modeSelect.value=pay.mode||'Cash';
+            if(!modeSelect.value)modeSelect.value=/mixed|both/i.test(pay.mode)?'Mixed':/upi|phonepe|gpay/i.test(pay.mode)?'UPI':/cheque/i.test(pay.mode)?'Cheque / DD':/bank/i.test(pay.mode)?'Bank Transfer':'';
             if(window.mfPMSetInlineMeta)mfPMSetInlineMeta('pay-mode',pay.paymentMeta||null);
 
             setCollectMode('FULL');
@@ -13334,6 +13723,9 @@ document.addEventListener('DOMContentLoaded',()=>{
             const amountLabel = document.getElementById("pay-amount-label");
             const amountInput = document.getElementById("pay-amount");
 
+            const row=loan?mfLoanScheduleRows(loan)[Number(document.getElementById('mf34-choice').value)-1]:null;
+            const editing=document.getElementById('pay-edit-idx').value!=='';
+            amountInput.readOnly=false;
             if (mode === 'PARTIAL') {
                 fullBtn.className = "btn-header"; fullBtn.style.background = "rgba(255,255,255,0.06)"; fullBtn.style.color = "#cbd5e1";
                 partialBtn.className = "btn-header btn-blue"; partialBtn.style.background = ""; partialBtn.style.color = "";
@@ -13343,25 +13735,29 @@ document.addEventListener('DOMContentLoaded',()=>{
                 amountLabel.innerText = "Amount Received Now (₹) — can be less or more than one EMI *";
                 document.getElementById("pay-penalty-label").innerHTML = '<i class="fa-solid fa-triangle-exclamation me-1"></i> Late Penalty for this EMI (₹) [Leave 0 if Waived]';
                 if (prod) amountInput.value = "";
-                if (loan && prod) {
-                    const collected = getLoanPartialSum(loan);
-                    const nextNum = loan.payments.length + 1;
-                    if (collected > 0) {
-                        document.getElementById("collect-partial-status-text").innerHTML = `Towards EMI #${nextNum}: <b style="color:#34d399;">₹${collected.toLocaleString('en-IN')}</b> collected so far out of <b>₹${mfLoanInstallmentAmount(loan, nextNum)}</b> (₹${Math.max(0, mfLoanInstallmentAmount(loan, nextNum) - collected).toLocaleString('en-IN')} still due for this EMI).`;
-                    } else {
-                        document.getElementById("collect-partial-status-text").innerText = `No amount collected yet towards EMI #${nextNum} (₹${mfLoanInstallmentAmount(loan, nextNum)}). Any amount you enter now will be saved as a partial/advance payment.`;
-                    }
-                }
+                if(row)document.getElementById('collect-partial-status-text').textContent='Applies to EMI #'+row.no+' first ('+mfRuMoney(row.balanceDue)+' left), then later unpaid EMIs only.';
+
+
+
+
+
+
+
+
             } else {
                 fullBtn.className = "btn-header btn-blue"; fullBtn.style.background = ""; fullBtn.style.color = "";
                 partialBtn.className = "btn-header"; partialBtn.style.background = "rgba(255,255,255,0.06)"; partialBtn.style.color = "#cbd5e1";
-                fullFields.style.display = "block";
+            fullFields.style.display="none";
                 splitBox.style.display = "block";
                 partialInfo.style.display = "none";
                 amountLabel.innerText = "Collected EMI Amount (₹) *";
                 document.getElementById("pay-penalty-label").innerHTML = '<i class="fa-solid fa-triangle-exclamation me-1"></i> Late Penalty Charged (₹) [Leave 0 if Waived]';
-                if (prod && loan) amountInput.value = mfLoanInstallmentAmount(loan, loan.payments.length + 1);
+                if(!editing&&row){
+                    amountInput.value=row.balanceDue;
+                    amountLabel.textContent='Balance to collect · EMI #'+row.no+' (₹) *';
+                }
             }
+            if(window.mf34RefreshSource)window.mf34RefreshSource('pay-mode');
         }
 
         function applySuggestedPenalty() {
@@ -13405,11 +13801,11 @@ document.addEventListener('DOMContentLoaded',()=>{
             const same=(a,b)=>Math.abs((Number(a)||0)-(Number(b)||0))<=0.005;
             const label=`₹${Number(amount).toLocaleString('en-IN')}`;
             (loan.payments||[]).forEach((p,i)=>{
-                if(String((p&&p.date)||'')!==String(recDate)) return;
-                if(same(p&&p.amount, amount)) hits.push(`EMI #${i+1} — ${label}`);
+
+                if(String(p?.date||"")===String(recDate)&&same(p&&p.amount, amount)) hits.push(`EMI #${mf34Number(loan,i)} — ${label}`);
                 (p&&Array.isArray(p.parts)?p.parts:[]).forEach(pt=>{
                     if(String((pt&&pt.date)||'')!==String(recDate)) return;
-                    if(same(pt&&pt.amount, amount)) hits.push(`Part of EMI #${i+1} — ${label}`);
+                    if(same(pt&&pt.amount, amount)) hits.push(`Part of EMI #${mf34Number(loan,i)} — ${label}`);
                 });
             });
             (loan.pendingParts||[]).forEach(p=>{
@@ -13426,6 +13822,9 @@ document.addEventListener('DOMContentLoaded',()=>{
             const recDate = getDmyIsoString("pay-rec");
             const mode = document.getElementById("pay-mode").value;
             const collectMode = document.getElementById("pay-mode-type").value;
+            const current=state.loans.find(l=>l.id===id);
+            if(!mf34Fresh('pay',current))return;
+            if(!Number.isFinite(amt)||amt<=0||Math.abs(amt*100-Math.round(amt*100))>0.00001||!mfValidIsoDate(recDate)||!mode){alert('Check the date, source and amount (up to two decimals).');return;}
             const sourceResult=mfPMReadInlineMeta('pay-mode',amt,mode,'IN');
             if(!sourceResult.ok)return;
             const penaltyVal = parseFloat(document.getElementById("pay-penalty").value) || 0;
@@ -13440,15 +13839,19 @@ document.addEventListener('DOMContentLoaded',()=>{
             const prod = state.products[loan.product];
 
             if (!(amt > 0)) { alert('Enter a valid amount greater than 0.'); return; }
+            if(mf34Editing){mf34SubmitPart(loan,amt,recDate,mode,sourceResult.meta);return;}
+            if(!Number.isFinite(penaltyVal)||penaltyVal<0){alert('Check the penalty.');return;}
+            const selected=mfLoanScheduleRows(loan)[Number(document.getElementById('mf34-choice').value)-1];
+            if(editIdx===''&&(!selected||selected.paid)){alert('Choose an unpaid installment.');return;}
             if (editIdx === "" && amt-getLoanPending(loan)>0.005){
                 alert('Payment exceeds the remaining contractual balance, including any partial receipts.');return;
             }
             if (editIdx === "" && collectMode !== 'PARTIAL') {
                 // A full-EMI entry must equal the installment due. Any other amount belongs in Partial / Advance mode,
                 // otherwise revenue would be booked on money that was never received (or excess money left unallocated).
-                const dueNow = mfLoanInstallmentAmount(loan, loan.payments.length + 1);
+                const dueNow=selected.balanceDue;
                 if (Math.abs(amt - dueNow) > 0.005) {
-                    alert(`Full EMI amount must be exactly ₹${dueNow.toLocaleString('en-IN')} (the installment due).\nIf the customer paid a different amount, switch to "Partial / Advance" mode so it is tracked correctly.`);
+                    alert(`Balance for this EMI must be exactly ₹${dueNow.toLocaleString('en-IN')} (the installment due).\nIf the customer paid a different amount, switch to "Partial / Advance" mode so it is tracked correctly.`);
                     return;
                 }
             }
@@ -13466,23 +13869,24 @@ document.addEventListener('DOMContentLoaded',()=>{
                 const idx = Number(editIdx);
                 const pay = loan.payments[idx];
                 if (!pay) { closeModal("modal-collect"); return; }
-                const dueEdit = mfLoanInstallmentAmount(loan, idx + 1);
+                const editNo=mf34Number(loan,idx);
+                const dueEdit = mfLoanInstallmentAmount(loan, editNo);
                 const amountChanged = Math.abs(amt - (Number(pay.amount) || 0)) > 0.005;
                 if (amountChanged && Math.abs(amt - dueEdit) > 0.005) {
                     alert(`A recorded installment amount can only be corrected to the exact EMI due (₹${dueEdit.toLocaleString('en-IN')}). Use Partial / Advance mode for other amounts.`);
                     return;
                 }
                 if(!mfSetPaidPenalty(loan,idx,penaltyVal))return;
-                if (amountChanged) { const spEdit = mfInstallmentSplit(loan, idx + 1); pay.principal = spEdit.principal; pay.interest = spEdit.interest; }
+                if (amountChanged) { const spEdit = mfInstallmentSplit(loan, editNo); pay.principal = spEdit.principal; pay.interest = spEdit.interest; }
                 pay.amount = amt;
                 pay._rawAmount = mfExactText('pay-amount',String(amt));
                 pay._rawPenalty = mfExactText('pay-penalty',String(penaltyVal));
-                pay.dueDate = mfLoanScheduleDueIso(loan, idx + 1);
+                pay.dueDate = mfLoanScheduleDueIso(loan, editNo);
                 pay.date = recDate;
                 pay.mode = mode;
                 pay.paymentMeta = sourceResult.meta;
                 pay.penalty = penaltyVal;
-                pay.preEmiInterest = idx===0 && amt >= mfLoanInstallmentAmount(loan,1) - 0.01 ? mfLoanPreEmiDue(loan) : 0;
+                pay.preEmiInterest = editNo===1 && amt >= mfLoanInstallmentAmount(loan,1) - 0.01 ? mfLoanPreEmiDue(loan) : 0;
                 closeModal("modal-collect");
                 persist();
                 renderFeed();
@@ -13491,50 +13895,53 @@ document.addEventListener('DOMContentLoaded',()=>{
                 return;
             }
 
-            if (collectMode === 'PARTIAL') {
-                if (!(amt > 0)) { alert('Enter an amount greater than 0.'); return; }
-                addPartialPayment(id, amt, recDate, mode, penaltyVal, penaltyTiming, sourceResult.meta);
-                closeModal("modal-collect");
-                persist();
-                renderFeed();
-                if (document.getElementById("passbook-select")?.value === id) renderPassbookDetail();
-                renderUpcomingEmiSchedule();
-                return;
-            }
+            if(recDate>mfIsoToday()&&!confirm('Actual receive date '+formatToIndianDate(recDate)+' is in the future. Record this receipt on that date?'))return;
+            if(selected.no!==mf34OpenRows(loan)[0]?.no && !confirm('Apply '+mfRuMoney(amt)+' starting with EMI #'+selected.no+' ('+formatToIndianDate(selected.dueDate)+')? Earlier unpaid EMIs will remain outstanding.'))return;
+            if(!addPartialPayment(id,amt,recDate,mode,penaltyVal,penaltyTiming,sourceResult.meta,selected.no))return;
+            mfRuAfterCollection(loan,'modal-collect');
 
-            const nextInstNo = loan.payments.length + 1;
-            const dueDate = mfLoanScheduleDueIso(loan, nextInstNo);
-            const expectedTotal = mfLoanInstallmentAmount(loan, nextInstNo);
-            const preEmiInterest = nextInstNo===1 && amt >= expectedTotal - 0.01 ? mfLoanPreEmiDue(loan) : 0;
-            const collectNow = penaltyTiming !== 'DUE';
 
-            loan.payments.push({
-                date: recDate,
-                dueDate: dueDate,
-                amount: amt,
-                _rawAmount: mfExactText('pay-amount',String(amt)),
-                penalty: collectNow ? penaltyVal : 0,
-                _rawPenalty: mfExactText('pay-penalty',String(penaltyVal)),
-                mode: mode,
-                paymentMeta: sourceResult.meta,
-                principal: mfInstallmentSplit(loan, nextInstNo).principal,
-                interest: mfInstallmentSplit(loan, nextInstNo).interest,
-                preEmiInterest,
-                penaltyAppliedDate: penaltyVal>0 ? mfPenaltyAppliedDueDate(loan,nextInstNo,recDate) : null,
-                penaltyReceivedDate: collectNow && penaltyVal>0 ? recDate : null,
-                penaltyReceivedMode: collectNow && penaltyVal>0 ? mode : null
-            });
 
-            if (collectNow && penaltyVal > 0) {
-                if (!loan.penaltyReceipts) loan.penaltyReceipts = [];
-                loan.penaltyReceipts.push({installmentNum:loan.payments.length,amount:Number(penaltyVal)||0,appliedDate:mfPenaltyAppliedDueDate(loan,loan.payments.length,recDate),receivedDate:recDate,mode,paymentMeta:{...sourceResult.meta,transactionId:(sourceResult.meta.transactionId||'TXN')+'-PEN',transactionAmount:Number(penaltyVal)||0},status:'received'});
-            }
-            if (!collectNow && penaltyVal > 0) {
-                addDuePenalty(loan, loan.payments.length, penaltyVal, recDate);
-            }
 
-            closeModal("modal-collect");
-            persist();
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
         }
 
         function populatePassbookDropdown(filteredLoans = null) {
@@ -13742,12 +14149,17 @@ document.addEventListener('DOMContentLoaded',()=>{
             let forecloseTableRow = "";
             const startDt = new Date(l.disbursalDate);
 
+            const mf34Schedule=mfLoanScheduleRows(l);
+            const mf34Pending=mf34Parts(l,mf34Schedule);
+            const mf34Index=new Map((l.payments||[]).map((pay,idx)=>[pay,idx]));
             for (let i = 1; i <= p.tenure; i++) {
                 const defaultDueIso = mfLoanScheduleDueIso(l, i);
                 const defaultDueDt = new Date(defaultDueIso + 'T00:00:00');
 
                 const settlementRow = postMaturity ? (mfSettlementScheduleRows(l)||[])[i-1] : null;
                 const pay = mfPaymentForInstallment(l, i, defaultDueIso);
+                const receiptIndex=pay?mf34Index.get(pay):-1;
+                const credit=mf34Schedule[i-1]?.partialPaid||0;
                 let badge = `<span class="badge-pending">Pending</span>`;
                 // Contractual due date is derived from the original disbursal date + cycle.
                 // Never let a historical payment record override the schedule date.
@@ -13773,8 +14185,8 @@ document.addEventListener('DOMContentLoaded',()=>{
                     const paidVia = mfCompactPaymentSplitHtml(pay);
                     if (paidVia) badge += paidVia;
                     paidStr = formatToIndianDate(pay.date);
-                    if (pay.parts && pay.parts.length > 1) {
-                        badge += ` <button type="button" class="no-print" onclick="showPaymentParts('${mfJsAttr(l.id)}', ${i-1})" style="background:rgba(96,165,250,.15); border:1px solid rgba(96,165,250,.4); color:#93c5fd; font-size:.62rem; font-weight:700; padding:2px 6px; border-radius:999px; cursor:pointer;">${pay.parts.length} parts</button>`;
+                    if (pay.parts && pay.parts.length > 0) {
+                        badge += ` <button type="button" class="no-print" onclick="showPaymentParts('${mfJsAttr(l.id)}', ${receiptIndex})" style="background:rgba(96,165,250,.15); border:1px solid rgba(96,165,250,.4); color:#93c5fd; font-size:.62rem; font-weight:700; padding:2px 6px; border-radius:999px; cursor:pointer;">${pay.parts.length} parts</button>`;
                         const partsList = pay.parts.map(pt => `${formatToIndianDate(pt.date)}: ₹${Number(pt.amount).toLocaleString('en-IN')}`).join(' + ');
                         paidStr += `<div class="mf-payment-parts-detail" style="font-size:.66rem; color:#94a3b8; margin-top:3px; font-weight:400;">(${partsList})</div>`;
                     }
@@ -13782,21 +14194,26 @@ document.addEventListener('DOMContentLoaded',()=>{
                     const dDt = new Date(defaultDueIso);
                     const diff = Math.max(0, Math.ceil((pDt - dDt) / (1000 * 60 * 60 * 24)));
                     dpd = diff > 0 ? `<b style="color:#f87171;">${diff} Days Late</b>` : "On Time";
-                    actionBtn = `<button class="no-print" onclick="openEditEmiModal('${mfJsAttr(l.id)}', ${i-1})" style="background:none; border:none; color:#fbbf24; cursor:pointer; margin-right:8px;" title="Edit this Installment"><i class="fa-solid fa-pen"></i></button><button class="no-print" onclick="deleteSinglePayment('${mfJsAttr(l.id)}', ${i-1})" style="background:none; border:none; color:#f87171; cursor:pointer;" title="Delete"><i class="fa-solid fa-trash"></i></button>`;
+                    actionBtn = `<button class="no-print" onclick="openEditEmiModal('${mfJsAttr(l.id)}', ${receiptIndex})" style="background:none; border:none; color:#fbbf24; cursor:pointer; margin-right:8px;" title="Edit this Installment"><i class="fa-solid fa-pen"></i></button><button class="no-print" onclick="deleteSinglePayment('${mfJsAttr(l.id)}', ${receiptIndex})" style="background:none; border:none; color:#f87171; cursor:pointer;" title="Delete"><i class="fa-solid fa-trash"></i></button>`;
                 } else if (l.foreclosed) {
                     badge = `<span class="badge-foreclosed">WAIVED</span>`;
                     paidStr = "Settled Early";
                     dpd = "-";
                 } else {
                     const today = new Date();
-                    if (today > defaultDueDt) {
+                    if (mfIsoToday() > defaultDueIso) {
                         badge = `<span class="badge-overdue">OVERDUE</span>`;
-                        const overdueDays = Math.ceil((today - defaultDueDt) / (1000 * 60 * 60 * 24));
+                        const overdueDays = mfDaysBetween(defaultDueIso,mfIsoToday());
                         dpd = `<b style="color:#f87171;">${overdueDays} Days Overdue</b>`;
                     }
-                    if (i === l.payments.length + 1 && partialCollected > 0) {
-                        dpd = `<span style="color:#93c5fd; font-weight:700;">₹${partialCollected.toLocaleString('en-IN')} collected</span>`;
+                    if(credit>0 && !postMaturity){
+                        badge+=`<span class="mf34-credit">Part paid ${mfRuMoney(credit)}<br><b>Due ${mfRuMoney(mf34Schedule[i-1].balanceDue)}</b></span>`;
+                        const parts=mf34Pending.map((pt,idx)=>({pt,idx})).filter(x=>x.pt.installmentNo===i);
+                        paidStr=parts.map(({pt})=>`<span class="mf34-credit">${formatToIndianDate(pt.date)} · ${mfRuMoney(pt.amount)}</span>`).join('');
+                        actionBtn=parts.map(({idx,pt})=>`<button type="button" class="btn-edit-sm no-print" onclick="mf34Edit('${mfJsAttr(l.id)}',${idx})">Edit ${mfRuMoney(pt.amount)}</button>`).join(' ');
                     }
+
+
                 }
 
                 rows += `
@@ -13935,7 +14352,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                             <div style="font-size:.58rem;color:#94a3b8;margin-top:2px;">Included with EMI #1</div>
                         </div>
                     </div>
-                    ${partialCollected>0?`<div style="margin-top:8px;padding:7px 9px;border-radius:8px;background:rgba(96,165,250,.08);border:1px dashed rgba(96,165,250,.3);font-size:.68rem;color:#bfdbfe;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><span>Partial / Advance collected (not yet assigned to a completed EMI)</span><b style="color:#93c5fd;">₹${partialCollected.toLocaleString('en-IN',{maximumFractionDigits:2})}</b></div>`:''}
+                    ${partialCollected>0?`<div style="margin-top:8px;padding:7px 9px;border-radius:8px;background:rgba(96,165,250,.08);border:1px dashed rgba(96,165,250,.3);font-size:.68rem;color:#bfdbfe;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><span>Partial receipts on unpaid installments</span><b style="color:#93c5fd;">₹${partialCollected.toLocaleString('en-IN',{maximumFractionDigits:2})}</b></div>`:''}
                     <div style="display:flex; justify-content:space-between; margin-top:10px; padding-top:8px; border-top:1px dashed rgba(255,255,255,0.12); font-size:0.86rem;">
                         <b style="color:#fff;">Total Collected</b>
                         <b style="color:#34d399; font-size:1rem;">₹${totalPaidGross.toLocaleString('en-IN',{maximumFractionDigits:2})}</b>
@@ -13993,6 +14410,10 @@ document.addEventListener('DOMContentLoaded',()=>{
                 else if(sr && sr.status==='PARTIAL SETTLEMENT'){ paidCell=`<span style="color:#93c5fd;font-weight:800;font-size:.65rem;">PARTIAL SETTLEMENT</span><div class="loan-card-paid-date">${formatToIndianDate(l.postMaturitySettlement.settlementDate)}</div>`; }
                 else if(sr && sr.status==='WAIVED'){ paidCell=`<span class="badge-foreclosed">WAIVED</span><div class="loan-card-paid-date">${formatToIndianDate(l.postMaturitySettlement.settlementDate)}</div>`; }
                 else if(!settlementRows && mfPaymentForInstallment(l,i,dueIso)){ const sp=mfPaymentForInstallment(l,i,dueIso); paidCell=`<span class="badge-paid">PAID</span><div class="loan-card-paid-date">${formatToIndianDate(sp.date)}</div>`; }
+                else if(!l.foreclosed&&!settlementRows){
+                    const r=mfLoanScheduleRows(l)[i-1];
+                    if(r?.partialPaid)paidCell=`<span class="mf34-credit">Part paid ${mfRuMoney(r.partialPaid)} · Due ${mfRuMoney(r.balanceDue)}</span>`;
+                }
                 rows += `
                     <tr>
                         <td><b>#${i}</b></td>
@@ -14045,13 +14466,15 @@ document.addEventListener('DOMContentLoaded',()=>{
             const loan=state.loans.find(l=>l.id===loanId);
             if(!loan?.payments?.[idx])return;
             if(loan.foreclosed||loan.postMaturitySettlement){alert('Reopen the settlement before reversing a contractual installment.');return;}
-            if(idx!==loan.payments.length-1){alert('Later installments depend on this EMI number. Edit this receipt in place, or reverse installments from the latest one first.');return;}
+            if(idx!==loan.payments.length-1){alert('Edit this receipt in place, or reverse receipts starting with the most recent entry first.');return;}
             if(!confirm('Remove this installment and its linked penalty entries?'))return;
+            const reversedNo=mf34Number(loan,idx);const pending=mf34Parts(loan,mfLoanScheduleRows(loan));
             loan.payments.splice(idx,1);
-            if(loan.penaltyReceipts)loan.penaltyReceipts=loan.penaltyReceipts.filter(r=>Number(r.installmentNum)!==idx+1);
+            if(pending.length)loan.pendingParts=pending;
+            if(loan.penaltyReceipts)loan.penaltyReceipts=loan.penaltyReceipts.filter(r=>Number(r.installmentNum)!==reversedNo);
             if(loan.duePenalties){
                 const kept=new Map();
-                loan.duePenalties=loan.duePenalties.filter((r,i)=>{if(Number(r.installmentNum)===idx+1)return false;kept.set(i,kept.size);return true;});
+                loan.duePenalties=loan.duePenalties.filter((r,i)=>{if(Number(r.installmentNum)===reversedNo)return false;kept.set(i,kept.size);return true;});
                 (loan.penaltyReceipts||[]).forEach(r=>{if(r.duePenaltyIndex!=null)r.duePenaltyIndex=kept.get(Number(r.duePenaltyIndex));});
             }
             persist();renderPassbookDetail();
@@ -14065,7 +14488,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             if (!pay) return;
             document.getElementById('ep-loan-id').value = loanId;
             document.getElementById('ep-idx').value = idx;
-            document.getElementById('ep-info').innerHTML = `EMI <b style="color:#fff;">#${idx + 1}</b> for <b style="color:#fff;">${financeEsc(loan.name)}</b>, paid on ${formatToIndianDate(pay.date)}`;
+            document.getElementById('ep-info').innerHTML = `EMI <b style="color:#fff;">#${mf34Number(loan,idx)}</b> for <b style="color:#fff;">${financeEsc(loan.name)}</b>, paid on ${formatToIndianDate(pay.date)}`;
             document.getElementById('ep-amount').value = String(pay._rawPenalty ?? (pay.penalty || 0));
             document.getElementById('modal-edit-penalty').classList.add('active');
         }
@@ -14073,7 +14496,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         function mfSetPaidPenalty(loan,idx,value){
             const pay=loan.payments[idx];
             if(!Number.isFinite(value)||value<0){alert('Enter a non-negative penalty.');return false;}
-            const receipts=(loan.penaltyReceipts||[]).filter(r=>Number(r.installmentNum)===idx+1);
+            const receipts=(loan.penaltyReceipts||[]).filter(r=>Number(r.installmentNum)===mf34Number(loan,idx));
             let excess=receipts.reduce((t,r)=>t+(Number(r.amount)||0),0)-value;
             for(const r of [...receipts].reverse()){
                 if(excess<=0.005)break;
@@ -14090,7 +14513,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 r.amount=Math.max(0,amount-excess);excess-=amount;
                 if(r.paymentMeta)r.paymentMeta.transactionAmount=r.amount;
                 const due=loan.duePenalties?.[r.duePenaltyIndex];
-                if(due && due.status==='received' && Number(due.installmentNum)===idx+1){
+                if(due && due.status==='received' && Number(due.installmentNum)===mf34Number(loan,idx)){
                     if(r.amount>0)due.amount=r.amount;
                     else {due.status='due';delete due.receivedDate;delete due.receivedMode;delete due.paymentMeta;}
                 }
@@ -15404,7 +15827,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                     prevDue=due;
                 }
                 payments.forEach((pay,idx)=>{
-                    checkedPayments++; const no=idx+1, expected=mfLoanInstallmentAmount(loan,no), pre=Number(pay.preEmiInterest)||0;
+                    checkedPayments++; const no=mf34Number(loan,idx), expected=mfLoanInstallmentAmount(loan,no), pre=Number(pay.preEmiInterest)||0;
                     const due=mfLoanScheduleDueIso(loan,no);
                     if(!mfValidIsoDate(pay.date)) mfAuditAdd(issues,'critical',loan,`EMI #${no} has an invalid actual paid date.`,String(pay.date||''));
                     if(pay.dueDate && due && String(pay.dueDate).slice(0,10)!==due) mfAuditAdd(issues,'critical',loan,`EMI #${no} stored due date differs from the contractual schedule.`,`Stored ${pay.dueDate} · Expected ${due}`);
@@ -15420,15 +15843,22 @@ document.addEventListener('DOMContentLoaded',()=>{
                     if(Array.isArray(pay.parts)){
                         const partSum=pay.parts.reduce((s,x)=>s+(Number(x.amount)||0),0); checkedParts+=pay.parts.length;
                         if(Math.abs(partSum-amt)>0.01) mfAuditAdd(issues,'critical',loan,`EMI #${no} partial-payment parts do not reconcile to the payment amount.`,`Parts ₹${partSum.toFixed(2)} · Payment ₹${amt.toFixed(2)}`);
-                        const lastPart=pay.parts[pay.parts.length-1];
+                        const lastPart={date:mf34FinalDate(pay.parts)};
                         if(lastPart?.date && String(pay.date).slice(0,10)!==String(lastPart.date).slice(0,10)) mfAuditAdd(issues,'warning',loan,`EMI #${no} final paid date differs from its last partial-payment date.`);
                     }
                 });
                 const partials=Array.isArray(loan.pendingParts)?loan.pendingParts:[];
                 partials.forEach(pt=>{checkedParts++;if(!(Number(pt.amount)>0)||!mfValidIsoDate(pt.date))mfAuditAdd(issues,'warning',loan,'A pending partial-payment entry has an invalid amount/date.');});
-                const partialSum=getLoanPartialSum(loan);
-                const nextExpected=mfLoanInstallmentAmount(loan,payments.length+1);
-                if(partialSum>0 && partialSum>=nextExpected-0.01) mfAuditAdd(issues,'warning',loan,'Pending partial balance is already enough to complete the next EMI.','The next collection/reconciliation should normally complete it.');
+                const seenNos=new Set();
+                payments.forEach((pay,index)=>{const no=mf34Number(loan,index);
+                    if(seenNos.has(no)||no<1||no>tenure)mfAuditAdd(issues,'critical',loan,'Duplicate or invalid EMI #'+no);
+                    seenNos.add(no);
+                });
+                if(partials.length&&!loan.foreclosed&&!loan.postMaturitySettlement){
+                    try{mf34Check(loan);}catch(e){mfAuditAdd(issues,'critical',loan,e.message);}
+                }
+
+
                 (loan.duePenalties||[]).forEach(d=>{checkedPenalties++;if(d.status==='due'){const expectedDue=mfPenaltyAppliedDueDate(loan,d.installmentNum,d.appliedDate);if(Math.abs(Number(d.amount)||0)<=0)mfAuditAdd(issues,'warning',loan,`Due penalty for EMI #${d.installmentNum} has no positive amount.`);if(String(d.appliedDate||'').slice(0,10)!==expectedDue)mfAuditAdd(issues,'critical',loan,`Due penalty for EMI #${d.installmentNum} has an incorrect applied date.`,`Stored ${d.appliedDate||'-'} · Expected ${expectedDue}`);}});
                 (loan.penaltyReceipts||[]).forEach(r=>{checkedPenalties++;const expectedDue=mfPenaltyAppliedDueDate(loan,r.installmentNum,r.appliedDate);if(!(Number(r.amount)>0))mfAuditAdd(issues,'warning',loan,`Penalty receipt for EMI #${r.installmentNum} has no positive amount.`);if(String(r.appliedDate||'').slice(0,10)!==expectedDue)mfAuditAdd(issues,'critical',loan,`Penalty receipt for EMI #${r.installmentNum} has an incorrect applied date.`,`Stored ${r.appliedDate||'-'} · Expected ${expectedDue}`);if(!mfValidIsoDate(r.receivedDate))mfAuditAdd(issues,'warning',loan,`Penalty receipt for EMI #${r.installmentNum} has an invalid received date.`);});
                 if(loan.foreclosed){
@@ -16071,7 +16501,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 totals.set(key,(totals.get(key)||0)+Number(row.amount));
             }
             (loan.payments||[]).forEach((pay,index)=>{
-                const installmentNum=index+1;
+                const installmentNum=mf34Number(loan,index);
                 const residual=(Number(pay.penalty)||0)-(totals.get(installmentNum)||0);
                 if(residual>0.005) receipts.push({installmentNum,amount:residual,
                     receivedDate:pay.penaltyReceivedDate||pay.date,mode:pay.penaltyReceivedMode||pay.mode,
@@ -17734,7 +18164,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 // real customer payment/settlement happened in 2026. The original capital
                 // and file charge are counted only in the disbursal period.
                 const includeDisb=!hasFilters || financeDateInRange(disbDate,filters);
-                const payments=(l.payments||[]).flatMap((pay,index)=>mfPaymentReportingParts(pay).map(row=>({...row,installmentNum:index+1}))).filter(x=>!hasFilters||financeDateInRange(x.date,filters));
+                const payments=(l.payments||[]).flatMap((pay,index)=>mfPaymentReportingParts(pay).map(row=>({...row,installmentNum:mf34Number(l,index)}))).filter(x=>!hasFilters||financeDateInRange(x.date,filters));
                 // A partial contribution is reportable on its receipt date even before it
                 // completes an EMI. It is principal-first under the existing settlement rule.
                 const pendingPartRows=(l.pendingParts||[]).filter(x=>!hasFilters||financeDateInRange(x.date,filters)).map(x=>({date:String(x.date||'').slice(0,10),amount:Number(x.amount)||0,principal:Number(x.amount)||0,interest:0,preEmiInterest:0,penalty:0,mode:x.mode||'Mode Not Recorded',paymentMeta:x.paymentMeta||null,isUncompletedPartial:true}));
@@ -19614,9 +20044,9 @@ function show(type,key){
  const out=rows.reduce((a,r)=>a+(r.risk?r.out:0),0), disb=rows.reduce((a,r)=>a+r.disbursal,0), rec=rows.reduce((a,r)=>a+r.principalRecovered,0);
  const loanTrace=type==='loan'&&rows.length?(()=>{const r=rows[0],l=r.loan, pays=Array.isArray(l.payments)?l.payments:[];let partial=[];try{partial=Array.isArray(l.pendingParts)?l.pendingParts:[];}catch(e){}
  const paymentRows=pays.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(dateFmt(String(p.date||p.paidDate||'').slice(0,10)))}</td><td>${esc(p.installmentNo??p.emiNo??'—')}</td><td>${money(p.amount)}</td><td>${money(p.principal)}</td><td>${money(p.interest)}</td><td>${money(p.preEmiInterest)}</td><td>${money(p.penalty)}</td><td>${esc(p.mode||p.paymentMode||'—')}</td></tr>`).join('');
- const partialRows=partial.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(dateFmt(String(p.date||'').slice(0,10)))}</td><td>${money(p.amount)}</td><td>${esc(p.mode||'—')}</td><td colspan="5">Pending/partial amount (not necessarily included in completed EMI records)</td></tr>`).join('');
+ const partialRows=partial.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(dateFmt(String(p.date||'').slice(0,10)))}</td><td>${money(p.amount)}</td><td>${esc(p.mode||'—')}</td><td colspan="5">Partial receipt · EMI #${esc(p.installmentNo??r.schedule.find(x=>!x.paid)?.no??"—")}</td></tr>`).join('');
  const unpaid=r.schedule.filter(x=>!x.paid), paid=r.schedule.length-unpaid.length, oldestUnpaid=unpaid.map(x=>x.dueDate).filter(Boolean).sort()[0]||'';
- return `<div class="pc-v14-trace"><h3>Why does the audit show this amount?</h3><p>This trace reads the currently loaded loan and its payment records. It does not edit, repair, or delete any financial data.</p><div class="pc-drill-summary"><div><small>Product principal</small><b>${money(r.principal)}</b></div><div><small>Principal allocations recorded</small><b>${money(r.principalRecovered)}</b></div><div><small>Residual from principal allocation</small><b>${money(r.out)}</b></div><div><small>Scheduled balance (getLoanPending)</small><b>${money(r.pending)}</b></div><div><small>Total scheduled due</small><b>${money(r.scheduled)}</b></div><div><small>Completed payment total</small><b>${money(r.collections)}</b></div><div><small>Partial/pending amount</small><b>${money(r.collected-r.collections)}</b></div><div><small>Schedule rows paid / unpaid</small><b>${paid} / ${unpaid.length}</b></div></div><p><b>Loan status:</b> ${esc(r.status)} · <b>Disbursal date:</b> ${esc(dateFmt(String(l.disbursalDate||'').slice(0,10)))} · <b>Oldest unpaid schedule date:</b> ${esc(dateFmt(oldestUnpaid))}</p><h3>Recorded payment allocations</h3><div class="pc-table-wrap"><table class="pc-table"><thead><tr><th>#</th><th>Payment date</th><th>Installment</th><th>Total amount</th><th>Principal</th><th>Interest</th><th>Pre-EMI</th><th>Penalty</th><th>Mode</th></tr></thead><tbody>${paymentRows||'<tr><td colspan="9">No completed payment rows are stored on this loan.</td></tr>'}</tbody><tfoot><tr><th colspan="3">Totals</th><th>${money(pays.reduce((a,p)=>a+n(p.amount),0))}</th><th>${money(pays.reduce((a,p)=>a+n(p.principal),0))}</th><th>${money(pays.reduce((a,p)=>a+n(p.interest),0))}</th><th>${money(pays.reduce((a,p)=>a+n(p.preEmiInterest),0))}</th><th>${money(pays.reduce((a,p)=>a+n(p.penalty),0))}</th><th>—</th></tr></tfoot></table></div><h3>Partial / pending entries</h3><div class="pc-table-wrap"><table class="pc-table"><thead><tr><th>#</th><th>Date</th><th>Amount</th><th>Mode</th><th colspan="5">Meaning</th></tr></thead><tbody>${partialRows||'<tr><td colspan="9">No partial/pending entries.</td></tr>'}</tbody></table></div><h3>Unpaid schedule rows</h3><div class="pc-table-wrap"><table class="pc-table"><thead><tr><th>Installment</th><th>Due date</th><th>EMI due</th><th>Schedule status</th></tr></thead><tbody>${unpaid.map(x=>`<tr><td>${esc(x.no??'—')}</td><td>${esc(dateFmt(x.dueDate))}</td><td>${money(x.totalDue??x.emi)}</td><td>${x.dueDate<today()?'OVERDUE':x.dueDate===today()?'DUE TODAY':'UPCOMING'}</td></tr>`).join('')||'<tr><td colspan="4">No unpaid schedule rows.</td></tr>'}</tbody></table></div><p class="pc-v14-note"><b>Reconciliation interpretation:</b> the audit warning compares scheduled-balance status with principal-allocation balance. These are different measures. If scheduled balance is ₹0 but principal allocation leaves a residual, inspect the allocation rows above; do not treat this view as permission to change the loan record.</p></div>`;})():'';
+ return `<div class="pc-v14-trace"><h3>Why does the audit show this amount?</h3><p>This trace reads the currently loaded loan and its payment records. It does not edit, repair, or delete any financial data.</p><div class="pc-drill-summary"><div><small>Product principal</small><b>${money(r.principal)}</b></div><div><small>Principal allocations recorded</small><b>${money(r.principalRecovered)}</b></div><div><small>Residual from principal allocation</small><b>${money(r.out)}</b></div><div><small>Scheduled balance (getLoanPending)</small><b>${money(r.pending)}</b></div><div><small>Total scheduled due</small><b>${money(r.scheduled)}</b></div><div><small>Completed payment total</small><b>${money(r.collections)}</b></div><div><small>Partial/pending amount</small><b>${money(r.collected-r.collections)}</b></div><div><small>Schedule rows paid / unpaid</small><b>${paid} / ${unpaid.length}</b></div></div><p><b>Loan status:</b> ${esc(r.status)} · <b>Disbursal date:</b> ${esc(dateFmt(String(l.disbursalDate||'').slice(0,10)))} · <b>Oldest unpaid schedule date:</b> ${esc(dateFmt(oldestUnpaid))}</p><h3>Recorded payment allocations</h3><div class="pc-table-wrap"><table class="pc-table"><thead><tr><th>#</th><th>Payment date</th><th>Installment</th><th>Total amount</th><th>Principal</th><th>Interest</th><th>Pre-EMI</th><th>Penalty</th><th>Mode</th></tr></thead><tbody>${paymentRows||'<tr><td colspan="9">No completed payment rows are stored on this loan.</td></tr>'}</tbody><tfoot><tr><th colspan="3">Totals</th><th>${money(pays.reduce((a,p)=>a+n(p.amount),0))}</th><th>${money(pays.reduce((a,p)=>a+n(p.principal),0))}</th><th>${money(pays.reduce((a,p)=>a+n(p.interest),0))}</th><th>${money(pays.reduce((a,p)=>a+n(p.preEmiInterest),0))}</th><th>${money(pays.reduce((a,p)=>a+n(p.penalty),0))}</th><th>—</th></tr></tfoot></table></div><h3>Partial / pending entries</h3><div class="pc-table-wrap"><table class="pc-table"><thead><tr><th>#</th><th>Date</th><th>Amount</th><th>Mode</th><th colspan="5">Meaning</th></tr></thead><tbody>${partialRows||'<tr><td colspan="9">No partial/pending entries.</td></tr>'}</tbody></table></div><h3>Unpaid schedule rows</h3><div class="pc-table-wrap"><table class="pc-table"><thead><tr><th>Installment</th><th>Due date</th><th>Balance due</th><th>Schedule status</th></tr></thead><tbody>${unpaid.map(x=>`<tr><td>${esc(x.no??'—')}</td><td>${esc(dateFmt(x.dueDate))}</td><td>${money(x.balanceDue??x.totalDue??x.emi)}</td><td>${x.dueDate<today()?'OVERDUE':x.dueDate===today()?'DUE TODAY':'UPCOMING'}</td></tr>`).join('')||'<tr><td colspan="4">No unpaid schedule rows.</td></tr>'}</tbody></table></div><p class="pc-v14-note"><b>Reconciliation interpretation:</b> the audit warning compares scheduled-balance status with principal-allocation balance. These are different measures. If scheduled balance is ₹0 but principal allocation leaves a residual, inspect the allocation rows above; do not treat this view as permission to change the loan record.</p></div>`;})():'';
  const accountRows=rows.map(r=>`<tr><td><b>${esc(r.loan.name||'-')}</b><small>${esc(r.loan.id||'-')}</small></td><td>${esc(r.p.name||r.productKey||'-')}</td><td>${esc(r.status)}</td><td>${esc(dateFmt(r.oldest))}</td><td>${r.days?`${r.days} days`:'—'}</td><td>${money(r.disbursal)}</td><td>${money(r.principalRecovered)}</td><td><b>${money(r.risk?r.out:0)}</b></td><td>${r.flags.par90?'PAR 90':r.flags.par60?'PAR 60':r.flags.par30?'PAR 30':r.days>0?'Overdue':'Current'}</td><td>${(r.loan.payments||[]).length}</td></tr>`).join('');
  close();const el=document.createElement('div');el.id='pc-drilldown-modal-v14';el.className='pc-v14-overlay';el.innerHTML=`<section class="pc-v14-panel" role="dialog" aria-modal="true"><header><strong>${esc(title)}</strong><button type="button" id="pc-v14-close">×</button></header><p class="pc-v14-subtitle">Live read-only detail from currently loaded state · As of ${esc(dateFmt(today()))}</p>${type==='loan'&&rows.length?loanTrace:`<div class="pc-drill-summary"><div><small>Accounts in selection</small><b>${rows.length}</b></div><div><small>Disbursed in selection</small><b>${money(disb)}</b></div><div><small>Principal recovered</small><b>${money(rec)}</b></div><div><small>Open principal in selection</small><b>${money(out)}</b></div></div><div class="pc-table-wrap"><table class="pc-table"><thead><tr><th>Customer / Loan</th><th>Product</th><th>Status</th><th>Oldest unpaid due</th><th>Age</th><th>Principal</th><th>Principal recovered</th><th>Open principal</th><th>PAR</th><th>Payments</th></tr></thead><tbody>${accountRows||'<tr><td colspan="10" class="pc-empty">No accounts match this selection.</td></tr>'}</tbody></table></div><p class="pc-v14-note">Amounts are aggregated from the accounts listed above. Closed, settled and foreclosed loans are excluded from open-principal totals; their records remain visible when the selection calls for them.</p>`}</section>`;
  const style=document.createElement('style');style.id='pc-v14-style';style.textContent=`.pc-v14-overlay{position:fixed!important;inset:0!important;z-index:2147483000!important;background:rgba(2,6,23,.86)!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:12px!important;box-sizing:border-box!important}.pc-v14-panel{background:#0b2340!important;color:#eef8ff!important;border:1px solid #22d3ee!important;border-radius:14px!important;width:min(1500px,98vw)!important;max-height:92vh!important;overflow:auto!important;padding:14px!important;box-shadow:0 24px 80px #000b!important;font:inherit!important}.pc-v14-panel header{position:sticky;top:-14px;z-index:2;background:#0b2340;padding:8px 0;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:1rem}.pc-v14-panel header button{background:#123d5b;color:#fff;border:1px solid #67e8f9;border-radius:8px;font-size:1.5rem;padding:2px 12px;cursor:pointer}.pc-v14-subtitle,.pc-v14-note{color:#bae6fd;font-size:.78rem;line-height:1.5}.pc-v14-trace h3{margin:16px 0 6px;font-size:.9rem;color:#67e8f9}.pc-v14-trace p{font-size:.78rem;line-height:1.5}.pc-v14-trace .pc-drill-summary{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.pc-v14-panel .pc-table-wrap{overflow:auto;max-width:100%}.pc-v14-panel .pc-table{min-width:850px;width:100%}@media(max-width:700px){.pc-v14-overlay{padding:5px!important}.pc-v14-panel{width:100%!important;max-height:95vh!important;padding:9px!important}.pc-v14-panel .pc-drill-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}`;
@@ -19945,11 +20375,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   if(typeof window.mfLoanScheduleRows==='function'||typeof mfLoanScheduleRows==='function'){
    loans.forEach(l=>{if(!activeLoan(l))return;try{
     const rows=(typeof mfLoanScheduleRows==='function'?mfLoanScheduleRows(l):window.mfLoanScheduleRows(l))||[];if(rows.length)scheduleReadable=true;
-    rows.forEach(r=>{if(r.paid)return;const ds=dateState(r.dueDate);if(!ds||ds.diff>7)return;const name=loanName(l),amount=Number(r.totalDue??r.emi)||0;let title,sev;
+    rows.forEach(r=>{if(r.paid)return;const ds=dateState(r.dueDate);if(!ds||ds.diff>7)return;const name=loanName(l),amount=Number(r.balanceDue??r.totalDue??r.emi)||0;let title,sev;
       if(ds.diff<0){title='Customer EMI overdue';sev='warning';}
       else if(ds.diff===0){title='Customer EMI due today';sev='warning';}
       else {title='Customer EMI due soon';sev='info';}
-      add(out,'Recovery',sev,title,`${name} has an unpaid scheduled installment ${ds.diff<0?`${Math.abs(ds.diff)} day(s) overdue`:ds.diff===0?'due today':`due in ${ds.diff} day(s)`}.`, `Loan ${l.id||'(no loan ID)'}; customer ${name}; installment #${r.no}; due date ${dateLabel(ds.date)}; scheduled amount ${fmt(amount)}. Payment status follows the app's existing schedule matching; verify the actual receipt ledger before taking action.`, 'Open the customer/loan recovery screen and verify the actual payment ledger. If paid, confirm the receipt was recorded against the correct installment; do not create a duplicate collection from this notification.', 'Canonical customer EMI schedule');
+      add(out,'Recovery',sev,title,`${name} has an unpaid scheduled installment ${ds.diff<0?`${Math.abs(ds.diff)} day(s) overdue`:ds.diff===0?'due today':`due in ${ds.diff} day(s)`}.`, `Loan ${l.id||'(no loan ID)'}; customer ${name}; installment #${r.no}; due date ${dateLabel(ds.date)}; balance due ${fmt(amount)}. Payment status follows the app's existing schedule matching; verify the actual receipt ledger before taking action.`, 'Open the customer/loan recovery screen and verify the actual payment ledger. If paid, confirm the receipt was recorded against the correct installment; do not create a duplicate collection from this notification.', 'Canonical customer EMI schedule');
     });
    }catch(e){add(out,'Data errors','warning','Customer EMI schedule could not be read','The existing schedule helper threw an error for a loan, so its EMI alerts may be incomplete.',`Loan ${l?.id||'(no ID)'}; ${String(e?.message||e)}`,'Open the loan schedule and verify it directly. Do not interpret missing alerts as proof that no EMI is due.');}});
   }else{
@@ -20267,6 +20697,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       const lumpAmtEl=$('lump-emi-amount');
       expected=Math.max(0,Number(lumpAmtEl?.value)||0);
     }
+    else if(prefix==='pay-mode')expected=Number($('pay-amount')?.value)||0;
+    else if(/^bulk-mode-\d+$/.test(prefix)&&typeof getBulkEmiCandidates==='function'){
+      const no=Number(prefix.slice(10));
+      expected=getBulkEmiCandidates().find(r=>r.no===no)?.balanceDue??null;
+    }
     if(expected===null){
       status.textContent=`${rows.filter(r=>(Number(r.amount)||0)>0).length} positive component(s) · Enter the actual amount received for each method.`;
       status.style.color='';
@@ -20281,6 +20716,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       status.style.color='#fbbf24';
     }
   }
+  window.mf34RefreshSource=prefix=>{if(mixedDraft[prefix])updateMixedAllocationSummary(prefix);};
+  document.getElementById('pay-amount')?.addEventListener('input',()=>window.mf34RefreshSource('pay-mode'));
   window.mfPMAddMixedRow=function(prefix){mixedDraft[prefix]=mixedDraft[prefix]||[];mixedDraft[prefix].push({mode:'Cash',amount:'',bankId:'',upiId:'',channel:'',ref:'',chequeNo:'',note:''});renderMixedRows(prefix);};
   window.mfPMRemoveMixedRow=function(prefix,index){mixedDraft[prefix]=(mixedDraft[prefix]||[]).filter((_,i)=>i!==index);renderMixedRows(prefix);};
   function mfPMAudit(action,entityType,entityId,before=null,after=null){
