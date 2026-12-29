@@ -3303,7 +3303,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
                     <div>
                         <b style="font-size:0.85rem;color:#60a5fa;"><i class="fa-solid fa-users-gear me-1"></i> Staff & Collection Agents</b>
-                        <div style="font-size:.66rem;color:#64748b;margin-top:2px;">Role-wise staff cards and collection-agent view with month/year payroll filters, history, edit and delete.</div>
+                        <div style="font-size:.66rem;color:#64748b;margin-top:2px;">Choose payment date or salary month. Financial reports always use payment dates.</div>
                     </div>
                     <div style="display:flex;gap:5px;flex-wrap:wrap;">
                         <button type="button" class="filter-chip active" id="staff-view-all" onclick="setStaffOpexView('ALL')">All</button>
@@ -3312,6 +3312,8 @@ document.addEventListener('DOMContentLoaded',()=>{
                     </div>
                 </div>
                 <div class="client-card" style="padding:8px 10px;margin-bottom:9px;background:rgba(255,255,255,.025);">
+                    <label style="display:flex;align-items:center;gap:8px;margin:6px 0;font-size:.75rem">Filter by
+                    <select id="mf36-payroll-basis" style="padding:6px;border-radius:8px;color:inherit;background:var(--bg-card)" onchange="renderStaffAndActivityViews()"><option value="paid">Payment date</option><option value="salary">Salary month</option></select></label>
                     <div style="display:grid;grid-template-columns:1fr 1fr auto auto;gap:6px;align-items:center;">
                         <select id="opex-staff-month-filter" onchange="renderStaffAndActivityViews()" style="padding:8px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid var(--border-subtle);color:#fff;font-weight:700;font-size:.76rem;"><option value="ALL">All Months</option></select>
                         <select id="opex-staff-year-filter" onchange="renderStaffAndActivityViews()" style="padding:8px;border-radius:8px;background:rgba(255,255,255,.05);border:1px solid var(--border-subtle);color:#fff;font-weight:700;font-size:.76rem;"><option value="ALL">All Years</option></select>
@@ -3329,7 +3331,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                         <b style="font-size:0.85rem;color:#f472b6;"><i class="fa-solid fa-layer-group me-1"></i> Expense Categories & Outflows</b>
                         <div style="font-size:.66rem;color:#64748b;margin-top:2px;">Same category is grouped together. Tap a category for full history, edit/delete and month-wise details.</div>
                     </div>
-                    <button type="button" class="btn-edit-sm" onclick="openAllExpenseDetails()" style="padding:6px 10px;"><i class="fa-solid fa-list-check"></i> All Details</button>
+                    <button type="button" class="btn-edit-sm" onclick="openAllExpenseDetails()" style="padding:6px 10px;"><i class="fa-solid fa-list-check"></i> Filtered Details</button>
                 </div>
                 <div class="client-card" style="padding:8px 10px;margin-bottom:9px;background:rgba(255,255,255,.025);">
                     <div style="display:grid;grid-template-columns:1.25fr .9fr .9fr auto;gap:6px;align-items:center;">
@@ -8903,11 +8905,11 @@ document.addEventListener('DOMContentLoaded',()=>{
             const oldM=m.value||'ALL',oldY=y.value||'ALL';
             const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
             const dataYears=[];
-            state.staff.forEach(s=>(s.salaryPayments||[]).forEach(p=>dataYears.push(getStaffPaymentPeriod(p).year)));
+            state.staff.forEach(s=>(s.salaryPayments||[]).forEach(p=>dataYears.push(getStaffPaymentPeriod(p).year,mf36PaymentPeriod(p.date).year)));
             state.expenses.forEach(e=>dataYears.push(getExpenseMonthYear(e).year));
-            const years=[...new Set([...Array.from({length:101},(_,i)=>new Date().getFullYear()-50+i),...dataYears])].sort((a,b)=>b-a);
+            const years=[...new Set([...Array.from({length:101},(_,i)=>new Date().getFullYear()-50+i),...dataYears.filter(Boolean)])].sort((a,b)=>b-a);
             m.innerHTML='<option value="ALL">All Months</option>'+months.map((x,i)=>`<option value="${i+1}">${x}</option>`).join('');
-            y.innerHTML='<option value="NONE">Select Year</option><option value="ALL">All Years</option>'+years.map(x=>`<option value="${x}">${x}</option>`).join('');
+            y.innerHTML='<option value="ALL">All Years</option>'+years.map(x=>`<option value="${x}">${x}</option>`).join('');
             if([...m.options].some(o=>o.value===oldM))m.value=oldM;
             if([...y.options].some(o=>o.value===oldY))y.value=oldY;
         }
@@ -8917,29 +8919,41 @@ document.addEventListener('DOMContentLoaded',()=>{
             if(m)m.value='ALL';if(y)y.value='ALL';renderStaffAndActivityViews();
         }
 
+        function mf36SalaryByPeriod(){return document.getElementById('mf36-payroll-basis')?.value==='salary';}
+        function mf36PaymentPeriod(date){
+            if(!mfValidIsoDate(date))return {month:0,year:0};
+            return {month:Number(String(date).slice(5,7)),year:Number(String(date).slice(0,4))};
+        }
+        function mf35SalaryMatches(p,mf,yf){
+            const {month,year}=mf36SalaryByPeriod()?getStaffPaymentPeriod(p):mf36PaymentPeriod(p.date);
+            return (mf==='ALL'||Number(mf)===month)&&(yf==='ALL'||Number(yf)===year);
+        }
         function renderStaffAndActivityViews(){
             const list=document.getElementById('staff-cards-list'); if(!list)return;
             populateStaffActivityFilters();
             const mf=document.getElementById('opex-staff-month-filter')?.value||'ALL';
             const yf=document.getElementById('opex-staff-year-filter')?.value||'ALL';
             const staff=state.staff||[];
-            const isMatch=p=>{const {month,year}=getStaffPaymentPeriod(p);return (mf==='ALL'||Number(mf)===month)&&(yf==='ALL'||Number(yf)===year);};
+            const isMatch=p=>mf35SalaryMatches(p,mf,yf);
             const isAgent=s=>/collection|agent|field/i.test(String(s.role||''));
             const shownStaff=currentStaffOpexView==='AGENTS'?staff.filter(isAgent):currentStaffOpexView==='STAFF'?staff.filter(s=>!isAgent(s)):staff;
             const paymentCount=shownStaff.reduce((n,s)=>n+(s.salaryPayments||[]).filter(isMatch).length,0);
             const paymentTotal=shownStaff.reduce((n,s)=>n+(s.salaryPayments||[]).filter(isMatch).reduce((a,p)=>a+(Number(p.amount)||0),0),0);
             const summary=document.getElementById('opex-staff-filter-summary');
-            if(summary)summary.innerHTML=`${shownStaff.length} ${currentStaffOpexView==='AGENTS'?'collection agent':'staff'} record${shownStaff.length===1?'':'s'} · ${paymentCount} salary payment${paymentCount===1?'':'s'} · Total <b style="color:#fff;">₹${paymentTotal.toLocaleString('en-IN')}</b>${mf!=='ALL'?' · '+['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(mf)]:''}${yf!=='ALL'?' · '+yf:''}`;
+            if(summary)summary.innerHTML=`${shownStaff.length} ${currentStaffOpexView==='AGENTS'?'collection agent':'staff'} record${shownStaff.length===1?'':'s'} · ${paymentCount} salary payment${paymentCount===1?'':'s'} · ${mf36SalaryByPeriod()?"Salary month":"Payment date"} · Total <b style="color:#fff;">₹${paymentTotal.toLocaleString('en-IN')}</b>${mf!=='ALL'?' · '+['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(mf)]:''}${yf!=='ALL'?' · '+yf:''}`;
 
             if(!shownStaff.length){
                 list.innerHTML=`<div class="client-card" style="padding:18px;text-align:center;color:#64748b;font-size:.72rem;">No ${currentStaffOpexView==='AGENTS'?'collection agents':'staff members'} found for this view.</div>`;return;
             }
+            const visiblePays=new Map(shownStaff.map(s=>[s,(s.salaryPayments||[]).filter(isMatch).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))]));
+            const newest=s=>visiblePays.get(s)[0]?.date||'';
+
             const roleGroups={};shownStaff.forEach(s=>{const key=s.role||'Other Staff';(roleGroups[key] ||= []).push(s);});
             const cards=Object.entries(roleGroups).sort((a,b)=>a[0].localeCompare(b[0])).map(([role,members])=>{
                 const groupPaid=members.reduce((a,s)=>a+(s.salaryPayments||[]).filter(isMatch).reduce((x,p)=>x+(Number(p.amount)||0),0),0);
-                const memberCards=members.map(s=>{
-                    const pays=(s.salaryPayments||[]).filter(isMatch);const paid=pays.reduce((a,p)=>a+(Number(p.amount)||0),0);const last=(s.salaryPayments||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
-                    return `<div class="client-card" style="padding:9px 10px;margin:0;border-left:3px solid ${isAgent(s)?'#fbbf24':'#60a5fa'};"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="min-width:0;cursor:pointer;flex:1;" onclick="openStaffPayrollDetail('${mfJsAttr(s.id)}')"><div style="font-size:.8rem;font-weight:900;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${mfExpenseEscape(s.name)}</div><div style="font-size:.59rem;color:#64748b;margin-top:2px;">${mfExpenseEscape(s.id)} · ${mfExpenseEscape(s.role||'Staff')} · ₹${Number(s.salary||0).toLocaleString('en-IN')}/mo</div></div><div style="text-align:right;"><div style="font-size:.82rem;font-weight:900;color:${isAgent(s)?'#fbbf24':'#f472b6'};">₹${paid.toLocaleString('en-IN')}</div><div style="font-size:.56rem;color:#64748b;">${pays.length} filtered payment${pays.length===1?'':'s'}</div></div></div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:.57rem;color:#64748b;"><span>Last: ${last?.date?formatToIndianDate(last.date):'No payment'}</span><span style="color:#60a5fa;cursor:pointer;" onclick="openStaffPayrollDetail('${mfJsAttr(s.id)}')">View history <i class="fa-solid fa-chevron-right"></i></span></div><div class="opex-action-row"><button type="button" class="opex-mini-btn" onclick="openEditStaffModal('${mfJsAttr(s.id)}')"><i class="fa-solid fa-pen"></i> Edit Staff</button><button type="button" class="opex-mini-btn danger" onclick="deleteStaffDirect('${mfJsAttr(s.id)}')"><i class="fa-solid fa-trash"></i> Delete</button><button type="button" class="opex-mini-btn" onclick="openPaySalaryModal('${mfJsAttr(s.id)}')"><i class="fa-solid fa-money-bill-wave"></i> Pay Salary</button></div></div>`;
+                const memberCards=members.sort((a,b)=>newest(b).localeCompare(newest(a))||String(a.name).localeCompare(String(b.name))).map(s=>{
+                    const pays=visiblePays.get(s), paid=pays.reduce((a,p)=>a+(Number(p.amount)||0),0), last=pays[0];
+                    return `<div class="client-card" style="padding:9px 10px;margin:0;border-left:3px solid ${isAgent(s)?'#fbbf24':'#60a5fa'};"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="min-width:0;cursor:pointer;flex:1;" onclick="openStaffPayrollDetail('${mfJsAttr(s.id)}')"><div style="font-size:.8rem;font-weight:900;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${mfExpenseEscape(s.name)}</div><div style="font-size:.59rem;color:#64748b;margin-top:2px;">${mfExpenseEscape(s.id)} · ${mfExpenseEscape(s.role||'Staff')} · ₹${Number(s.salary||0).toLocaleString('en-IN')}/mo</div></div><div style="text-align:right;"><div style="font-size:.82rem;font-weight:900;color:${isAgent(s)?'#fbbf24':'#f472b6'};">₹${paid.toLocaleString('en-IN')}</div><div style="font-size:.56rem;color:#64748b;">${pays.length} filtered payment${pays.length===1?'':'s'}</div></div></div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:.57rem;color:#64748b;"><span>Last in filter: ${last?.date?formatToIndianDate(last.date):'No payment'}</span><span style="color:#60a5fa;cursor:pointer;" onclick="openStaffPayrollDetail('${mfJsAttr(s.id)}')">View history <i class="fa-solid fa-chevron-right"></i></span></div><div class="opex-action-row"><button type="button" class="opex-mini-btn" onclick="openEditStaffModal('${mfJsAttr(s.id)}')"><i class="fa-solid fa-pen"></i> Edit Staff</button><button type="button" class="opex-mini-btn danger" onclick="deleteStaffDirect('${mfJsAttr(s.id)}')"><i class="fa-solid fa-trash"></i> Delete</button><button type="button" class="opex-mini-btn" onclick="openPaySalaryModal('${mfJsAttr(s.id)}')"><i class="fa-solid fa-money-bill-wave"></i> Pay Salary</button></div></div>`;
                 }).join('');
                 return `<div style="margin-bottom:9px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;padding:0 2px;"><b style="font-size:.67rem;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;"><i class="fa-solid fa-layer-group me-1"></i>${mfExpenseEscape(role)}</b><b style="font-size:.67rem;color:#cbd5e1;">₹${groupPaid.toLocaleString('en-IN')}</b></div><div style="display:grid;gap:6px;">${memberCards}</div></div>`;
             }).join('');
@@ -8951,9 +8965,9 @@ document.addEventListener('DOMContentLoaded',()=>{
         }
 
         function getExpenseMonthYear(e) {
-            const d = e.date ? new Date(e.date) : new Date();
-            const month = Number(e.expenseMonth || e.monthNum || (d.getMonth() + 1));
-            const year = Number(e.expenseYear || e.year || d.getFullYear());
+            const {month,year}=mf36PaymentPeriod(e.date);
+
+
             return { month, year };
         }
 
@@ -8993,7 +9007,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             const filtered = state.expenses.map((e,idx)=>({...e,_idx:idx})).filter(e=>{
                 const {month,year}=getExpenseMonthYear(e);
                 return (catFilter==='ALL'||e.category===catFilter) && (monthFilter==='ALL'||Number(monthFilter)===month) && (yearFilter==='ALL'||Number(yearFilter)===year);
-            });
+            }).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
             const total = filtered.reduce((s,e)=>s+(Number(e.amount)||0),0);
             const summary = document.getElementById('opex-exp-filter-summary');
             if(summary) summary.innerHTML = `${filtered.length} entr${filtered.length===1?'y':'ies'} · Total <b style="color:#fff;">₹${total.toLocaleString('en-IN')}</b>${catFilter!=='ALL'?' · '+mfExpenseEscape(catFilter):''}${monthFilter!=='ALL'?' · '+['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(monthFilter)]:''}${yearFilter!=='ALL'?' · '+yearFilter:''}`;
@@ -9006,7 +9020,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             // Clean summary only — no decorative chart. Detailed history remains available per category.
             const groups = {};
             filtered.forEach(e=>{ const g=groups[e.category] ||= []; g.push(e); });
-            const cards = Object.entries(groups).sort((a,b)=>b[1].reduce((s,e)=>s+(Number(e.amount)||0),0)-a[1].reduce((s,e)=>s+(Number(e.amount)||0),0)).map(([category,entries])=>{
+            const cards = Object.entries(groups).sort((a,b)=>String(b[1][0].date||'').localeCompare(String(a[1][0].date||''))).map(([category,entries])=>{
                 const catTotal=entries.reduce((s,e)=>s+(Number(e.amount)||0),0);
                 const latest=entries.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
                 const latestDate=latest?.date?formatToIndianDate(latest.date):'-';
@@ -9032,7 +9046,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         }
 
         function openAllExpenseDetails() {
-            openExpenseCategoryDetail('ALL','ALL','ALL');
+            openExpenseCategoryDetail(document.getElementById('opex-exp-category-filter')?.value||'ALL',document.getElementById('opex-exp-month-filter')?.value||'ALL',document.getElementById('opex-exp-year-filter')?.value||'ALL');
         }
 
         function updateCategoryDropdown() {
@@ -9172,7 +9186,9 @@ document.addEventListener('DOMContentLoaded',()=>{
 
         function openStaffPayrollDetail(staffId) {
             const s = state.staff.find(x => x.id === staffId); if (!s) return;
-            const payments = (s.salaryPayments || []).map((p,idx)=>({...p,_idx:idx})).sort((a,b) => String(b.date).localeCompare(String(a.date)));
+            const mf=document.getElementById('opex-staff-month-filter')?.value||'ALL', yf=document.getElementById('opex-staff-year-filter')?.value||'ALL';
+            const filteredPeriod=mf!=='ALL'||yf!=='ALL';
+            const payments = (s.salaryPayments || []).map((p,idx)=>({...p,_idx:idx})).filter(p=>mf35SalaryMatches(p,mf,yf)).sort((a,b) => String(b.date).localeCompare(String(a.date)));
             const total = payments.reduce((sum,p)=>sum+(Number(p.amount)||0),0);
             const uniqueMonths = [...new Set(payments.map(p => `${p.salaryYear || p.year || String(p.month||'').match(/\d{4}/)?.[0] || ''}-${p.salaryMonth || String(p.month||'').split(' ')[0] || ''}`).filter(Boolean))];
             const byYear = {};
@@ -9181,13 +9197,13 @@ document.addEventListener('DOMContentLoaded',()=>{
                 const mn = p.salaryMonth || (String(p.month||'').split(' ')[0]) || '-';
                 const yr = p.salaryYear || p.year || (String(p.month||'').match(/\d{4}/)||['-'])[0];
                 return `<tr><td>${i+1}</td><td><b>${mn}</b></td><td><b>${yr}</b></td><td>${formatToIndianDate(p.date)}</td><td style="color:#34d399;font-weight:800;">₹${(Number(p.amount)||0).toLocaleString('en-IN')}</td><td>${p.mode||'-'}</td><td style="white-space:nowrap;"><button class="btn-edit-sm" style="background:#0f2f4d;color:#7dd3fc;" title="Salary Slip — Print / Save as PDF" onclick="printSalarySlip('${mfJsAttr(s.id)}',${p._idx})"><i class="fa-solid fa-file-invoice"></i> Slip</button> <button class="btn-edit-sm" onclick="openEditSalaryPayment('${mfJsAttr(s.id)}',${p._idx})"><i class="fa-solid fa-pen"></i> Edit</button> <button class="btn-edit-sm" style="background:#3f1d2e;color:#fb7185;" onclick="deleteSalaryPayment('${mfJsAttr(s.id)}',${p._idx})"><i class="fa-solid fa-trash"></i></button></td></tr>`;
-            }).join('') : `<tr><td colspan="7" style="text-align:center;padding:20px;color:#64748b;">No salary payments recorded for this staff member.</td></tr>`;
+            }).join('') : `<tr><td colspan="7" style="text-align:center;padding:20px;color:#64748b;">No salary payments in the selected payroll period.</td></tr>`;
             const yearRows = Object.keys(byYear).sort().reverse().map(y=>`<span style="display:inline-block;padding:5px 8px;margin:2px;border-radius:7px;background:rgba(96,165,250,.08);border:1px solid var(--border-subtle);">${y}: <b style="color:#fff;">₹${byYear[y].toLocaleString('en-IN')}</b></span>`).join('');
             document.getElementById('staff-detail-content').innerHTML = `
                 <div style="background:rgba(255,255,255,.04);padding:12px;border-radius:12px;border:1px solid var(--border-subtle);margin-bottom:12px;"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;"><div><div style="font-size:1.05rem;font-weight:800;color:#fff;">${mfEscText(s.name)}</div><div style="color:#94a3b8;font-size:.76rem;">${s.id} · ${mfEscText(s.role)} · ${mfEscText(s.phone||'-')}</div></div><div style="text-align:right;"><div style="font-size:.68rem;color:#94a3b8;">Designated Monthly Salary</div><b style="font-size:1.15rem;color:#34d399;">₹${(s.salary||0).toLocaleString('en-IN')}</b></div></div></div>
                 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:12px;"><div class="kpi-card" style="padding:9px;"><div class="kpi-label">Total Paid</div><div class="kpi-val" style="font-size:1rem;color:#f472b6;">₹${total.toLocaleString('en-IN')}</div></div><div class="kpi-card" style="padding:9px;"><div class="kpi-label">Payments</div><div class="kpi-val" style="font-size:1rem;color:#60a5fa;">${payments.length}</div></div><div class="kpi-card" style="padding:9px;"><div class="kpi-label">Salary Periods</div><div class="kpi-val" style="font-size:1rem;color:#fbbf24;">${uniqueMonths.length}</div></div></div>
                 <div style="margin-bottom:10px;"><b style="color:#60a5fa;font-size:.8rem;">Year-wise Salary Paid</b><div style="margin-top:5px;">${yearRows || '<span style="color:#64748b;font-size:.75rem;">No payments yet.</span>'}</div></div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;gap:8px;"><b style="color:#60a5fa;font-size:.84rem;"><i class="fa-solid fa-clock-rotate-left me-1"></i>Complete Salary Payment History</b><button class="btn-header btn-green" style="padding:5px 9px;font-size:.7rem;" onclick="openPaySalaryModal('${mfJsAttr(s.id)}');closeModal('modal-staff-detail');"><i class="fa-solid fa-money-bill-wave"></i> Pay Salary</button></div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;gap:8px;"><b style="color:#60a5fa;font-size:.84rem;"><i class="fa-solid fa-clock-rotate-left me-1"></i>${filteredPeriod?(mf36SalaryByPeriod()?'Selected salary period':'Selected payment dates'):'Complete Salary Payment History'}</b><button class="btn-header btn-green" style="padding:5px 9px;font-size:.7rem;" onclick="openPaySalaryModal('${mfJsAttr(s.id)}');closeModal('modal-staff-detail');"><i class="fa-solid fa-money-bill-wave"></i> Pay Salary</button></div>
                 <div style="overflow:auto;max-height:340px;border:1px solid var(--border-subtle);border-radius:9px;"><table class="data-table" style="margin:0;min-width:820px;"><thead><tr><th>#</th><th>Salary Month</th><th>Year</th><th>Payment Date</th><th>Amount</th><th>Mode</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table></div>`;
             document.getElementById('modal-staff-detail').classList.add('active');
         }
@@ -9404,7 +9420,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                     if(!p||typeof p!=='object')return;
                     // Same rule as the payroll filter and the slip header.
                     const per=getStaffPaymentPeriod(p);
-                    if(per.month!==monthNum||per.year!==yearNum)return;
+                    if(!mf35SalaryMatches(p,monthNum,yearNum))return;
                     const same=pays.filter(x=>{const q=getStaffPaymentPeriod(x);return q.month===per.month&&q.year===per.year;});
                     items.push({s,p,seq:same.length>1?`-${same.indexOf(p)+1}`:''});
                 });
@@ -9413,9 +9429,9 @@ document.addEventListener('DOMContentLoaded',()=>{
                 alert(`No salary payment is recorded for ${monthName} ${yearNum} in the ${viewLabel} view. Choose another month, year or view.`);
                 return;
             }
-            items.sort((a,b)=>String(a.s.name||'').localeCompare(String(b.s.name||''))||String(a.p.date||'').localeCompare(String(b.p.date||'')));
+            items.sort((a,b)=>mf35Date(a.p.date,b.p.date)||String(a.s.name||'').localeCompare(String(b.s.name||'')));
             const body=items.map((it,i)=>`<div class="${i?'mf-page-break':''}">${mfSalarySlipHTML(it.s,it.p,it.seq)}</div>`).join('');
-            mfPrintA4Shell(`${state.bizName||'Company'} — Salary Slips ${monthName} ${yearNum} · ${viewLabel} (${items.length})`, body, null, true, MF_SALARY_SLIP_CSS);
+            mfPrintA4Shell(`${state.bizName||'Company'} — Salary Slips (${mf36SalaryByPeriod()?"salary month":"payment date"}) ${monthName} ${yearNum} · ${viewLabel} (${items.length})`, body, null, true, MF_SALARY_SLIP_CSS);
         }
 
         function openPaySalaryModal(staffId) {
@@ -10995,7 +11011,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 
             let totBorrow = 0, totPaidPrin = 0, totPaidIntGst = 0, totUpfront = 0;
 
-            state.borrowings.forEach((b,index) => {
+            state.borrowings.slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).forEach((b,index) => {
                 const upfront = borrowingUpfrontCharges(b);
                 totBorrow += Number(b.amount)||0;
                 totUpfront += upfront;
@@ -12860,7 +12876,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 
             const code = Object.keys(state.products).find(k => k.replace(/[^a-zA-Z0-9_-]/g, '_') === safeCode);
             const p = state.products[code];
-            const clients = state.loans.filter(l => l.product === code && !l.foreclosed && getLoanPending(l) > 0);
+            const clients = state.loans.filter(l => l.product === code && !l.foreclosed && getLoanPending(l) > 0).sort(mf35LoanNewest);
 
             if (!clients.length) {
                 box.innerHTML = `<div style="font-size:.75rem;color:#64748b;padding:6px 2px;">No active clients in this product.</div>`;
@@ -14032,7 +14048,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             const matches = state.loans.filter(l => {
                 const p = state.products[l.product] || {};
                 return [l.id,l.name,l.phone,l.phone2,l.guarantorName,l.guarantorPhone,l.guarantorPhone2,l.guarantorSecondaryPhone,l.husbandName,l.husbandPhone,l.secondaryName,l.address,p.name,l.product].filter(Boolean).some(v => String(v).toLowerCase().includes(q));
-            });
+            }).sort(mf35LoanNewest);
             populatePassbookDropdown(matches);
             if (results) {
                 results.style.display='block';
@@ -14920,7 +14936,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 const orphanOnly=product===MF_LOAN_MASTER_ORPHANS;
                 const orphanCount=orphanOnly?(state.loans||[]).filter(mfOrphanLoanNeedsLink).length:0;
                 const result=(mfScaleReady && !orphanOnly)?await mfScaleLoanMasterPageData({query:q,product,loanType,status,period,page:mfScaleLoanMasterPage,pageSize:MF_SCALE.pageSize}):null;
-                const filtered=result?result.rows:state.loans.filter(loan=>{const prod=state.products[loan.product]||{};const st=mfLoanOperationalStatus(loan);const hay=mfScaleLoanSearchText(loan).toLowerCase();return(!q||hay.includes(q.toLowerCase()))&&(orphanOnly?mfOrphanLoanNeedsLink(loan):(product==='ALL'||product==='NONE'||loan.product===product))&&mfLoanMasterTypeMatches(loan,loanType)&&(status==='NONE'||status==='ALL'||st===status)&&mfLoanMasterDateMatches(loan,period);}).slice(mfScaleLoanMasterPage*MF_SCALE.pageSize,(mfScaleLoanMasterPage+1)*MF_SCALE.pageSize);
+                const filtered=result?result.rows:state.loans.filter(loan=>{const prod=state.products[loan.product]||{};const st=mfLoanOperationalStatus(loan);const hay=mfScaleLoanSearchText(loan).toLowerCase();return(!q||hay.includes(q.toLowerCase()))&&(orphanOnly?mfOrphanLoanNeedsLink(loan):(product==='ALL'||product==='NONE'||loan.product===product))&&mfLoanMasterTypeMatches(loan,loanType)&&(status==='NONE'||status==='ALL'||st===status)&&mfLoanMasterDateMatches(loan,period);}).sort(mf35LoanNewest).slice(mfScaleLoanMasterPage*MF_SCALE.pageSize,(mfScaleLoanMasterPage+1)*MF_SCALE.pageSize);
                 // Normalize the scalable result boundary. Filtered pages intentionally return
                 // total=null, while older mirrors can briefly return an undefined total during
                 // bootstrap. Never let a presentation counter throw a TypeError.
@@ -14954,7 +14970,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                         const prod=state.products[loan.product]||{}; const st=mfLoanOperationalStatus(loan);
                         const hay=mfScaleLoanSearchText(loan).toLowerCase();
                         return(!q||hay.includes(q.toLowerCase()))&&(product===MF_LOAN_MASTER_ORPHANS?mfOrphanLoanNeedsLink(loan):(product==='ALL'||product==='NONE'||loan.product===product))&&mfLoanMasterTypeMatches(loan,loanType)&&(status==='NONE'||status==='ALL'||st===status)&&mfLoanMasterDateMatches(loan,period);
-                    });
+                    }).sort(mf35LoanNewest);
                     const start=mfScaleLoanMasterPage*MF_SCALE.pageSize, pageRows=legacy.slice(start,start+MF_SCALE.pageSize);
                     const count=document.getElementById('loan-master-result-count');
                     if(count) count.innerText=`Showing ${legacy.length?start+1:0}-${Math.min(start+pageRows.length,legacy.length)} of ${legacy.length.toLocaleString('en-IN')} matching / ${state.loans.length.toLocaleString('en-IN')} total loan accounts`;
@@ -15978,7 +15994,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 });
                 activityRows.forEach(x=>{if(!x.includeDisb&&!x.activityInPeriod)add('critical',`${label}: a report row has neither disbursal nor actual activity basis.`,x.loan?.id||'-');});
                 const missing=[...activityLoanIds].filter(id=>!activityRows.some(x=>x.loan?.id===id));
-                if(missing.length)add('critical',`${label}: actual-activity loan(s) are missing from Market Disbursement reporting.`,missing.slice(0,10).join(', '));
+                if(missing.length)add('critical',`${label}: actual-activity loan(s) are missing from the period activity ledger.`,missing.slice(0,10).join(', '));
                 const principal=d.disbursed.reduce((sum,x)=>sum+(Number(x.paymentPrincipal)||0)+(x.loan.foreclosed&&mfPeriodMatch(x.loan.foreclosureData?.settlementDate,f)?Number(x.loan.foreclosureData?.principalPaid)||0:0)+(Number(x.settlementPrincipal)||0),0);
                 const direct=loans.reduce((sum,l)=>{
                     let v=(l.payments||[]).reduce((sum,p)=>sum+mfPaymentReportingParts(p).filter(part=>mfPeriodMatch(part.date,f)).reduce((a,part)=>a+(Number(part.principal)||0),0),0);
@@ -15991,6 +16007,11 @@ document.addEventListener('DOMContentLoaded',()=>{
                 if(Math.abs(principal-direct)>0.01)add('critical',`${label}: actual principal collection total does not reconcile.`,`Report ₹${principal.toFixed(2)} · Transactions/settlements ₹${direct.toFixed(2)}`);
                 try{
                     const er=mfExecutiveReportData({year,basis});
+                    if(mf35AuditPeriod(er,f))add('critical',`${label} - Section 13C disbursal date or ordering mismatch.`,'Check loan dates against the selected period.');
+                    const ledger=mf36ReceiptRows(er.d), receiptTotals=mf36ReceiptTotals(ledger);
+                    if(ledger.some(x=>!mfPeriodMatch(x[0],f))||Math.abs(receiptTotals.received-er.collections.total)>0.005||Math.abs(receiptTotals.principal-er.collections.principal)>0.005)
+                        add('critical',`${label} - Customer receipt dates or totals do not reconcile.`,'Compare dated receipts and customer collection summary.');
+
                     er.reconciliation.forEach(x=>{if(x[3]!=='PASS')add('critical',`${label}: ${x[0]} failed reconciliation.`,`Calculated ₹${Number(x[1]||0).toFixed(2)} · Reported ₹${Number(x[2]||0).toFixed(2)}`);});
                     const rawModeMissing=loans.filter(l=>{const dd=String(l.disbursalDate||'').slice(0,10),b=mfAnnualBounds(year,basis);return dd>=b.start&&dd<=b.end&&!String(l.disbursalMode??l.disbursementMode??l.loanDisbursalMode??'').trim();});
                     if(rawModeMissing.length)add('warning',`${label}: ${rawModeMissing.length} legacy disbursal record(s) have no explicit stored mode.`,`This is a data-quality notice, not a mathematical error. The report uses the same legacy Cash fallback as the operational UI and does not overwrite the record or infer a mode from customer collections.`);
@@ -16440,7 +16461,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         function mfReportingDates(){
             const dates=[]; const add=d=>{const v=String(d||'').slice(0,10);if(/^\d{4}-\d{2}-\d{2}$/.test(v))dates.push(v);};
             (state.loans||[]).forEach(l=>{add(l.disbursalDate);mfRecordedPenalties(l).forEach(p=>add(p.receivedDate));(l.payments||[]).forEach(p=>{add(p.date);(p.parts||[]).forEach(part=>add(part.date));});(l.pendingParts||[]).forEach(part=>add(part.date));(l.foreclosureData?.partialPaymentParts||[]).forEach(part=>add(part.date));(l.postMaturitySettlement?.partialPaymentParts||[]).forEach(part=>add(part.date));add(l.foreclosureData?.settlementDate);add(l.postMaturitySettlement?.settlementDate);});
-            (state.borrowings||[]).forEach(b=>{add(b.date);(b.repayments||[]).forEach(r=>add(r.date));});
+            (state.borrowings||[]).forEach(b=>{add(b.date||b.borrowDate||b.borrowingDate);(b.repayments||[]).forEach(r=>add(r.date));});
             (state.staff||[]).forEach(st=>(st.salaryPayments||[]).forEach(p=>add(p.date)));
             (state.expenses||[]).forEach(e=>add(e.date));
             (state.paymentTransfers||[]).forEach(m=>{if(m.status!=='VOID')add(m.date);});
@@ -16457,6 +16478,24 @@ document.addEventListener('DOMContentLoaded',()=>{
         function mfReportingPeriodOptions(basis='calendar'){
             return mfReportingYears(basis).map(y=>({value:y,label:basis==='financial'?`FY ${y}-${String(Number(y)+1).slice(-2)}`:y}));
         }
+        function mf35AuditPeriod(report,period){
+            const expected=new Map(report.d.disbursed.filter(x=>x.includeDisb).map(x=>[String(x.loan.id),String(x.loan.disbursalDate||'').slice(0,10)]));
+            const rows=report.fundingSourceRecovery.details;
+            return rows.some((row,index)=> !mfPeriodMatch(row.date,period)||expected.get(String(row.loanId))!==row.date||
+                (index>0&&mf35Date(rows[index-1].date,row.date)>0));
+        }
+        // Rev35. Sort derived views only. Stored receipt and salary indexes must stay intact.
+        function mf35Date(a,b){
+            const x=String(a||'').slice(0,10),y=String(b||'').slice(0,10);
+            return x===y?0:!x?1:!y?-1:x<y?-1:1;
+        }
+        function mf35TraceOrder(a,b){
+            return mf35Date(a.date,b.date)||String(a.loanId).localeCompare(String(b.loanId),'en',{numeric:true})||String(a.source).localeCompare(String(b.source));
+        }
+        function mf35TxOrder(a,b){return mf35Date(a[0],b[0])||String(a[1]).localeCompare(String(b[1]))||String(a[2]).localeCompare(String(b[2]));}
+        function mf35LoanNewest(a,b){return mf35Date(b.disbursalDate,a.disbursalDate)||String(b.id||'').localeCompare(String(a.id||''));}
+        function mf35Disbursals(d){return d.disbursed.filter(x=>x.includeDisb).sort((a,b)=>mf35Date(a.loan.disbursalDate,b.loan.disbursalDate)||String(a.loan.id).localeCompare(String(b.loan.id),'en',{numeric:true}));}
+
         function mfNormalizeReportFilters(filters={}){ return {year:String(filters.year||'').trim(),basis:String(filters.basis||'calendar').toLowerCase()==='financial'?'financial':'calendar'}; }
         function mfAnnualBounds(year,basis='calendar'){
             const y=Number(year); const financial=String(basis||'calendar').toLowerCase()==='financial';
@@ -16467,7 +16506,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         }
         function mfReportPeriodFilter(filters={}){ const f=mfNormalizeReportFilters(filters),b=mfAnnualBounds(f.year,f.basis); return {from:b.start,to:b.end}; }
         function mfReportPeriodLabel(filters={}){ const f=mfNormalizeReportFilters(filters); if(!f.year)return 'No Reporting Year Selected'; const b=mfAnnualBounds(f.year,f.basis); return f.basis==='financial'?`Financial Year ${f.year}-${String(Number(f.year)+1).slice(-2)} (${formatToIndianDate(b.start)} – ${formatToIndianDate(b.end)})`:`Calendar Year ${f.year} (${formatToIndianDate(b.start)} – ${formatToIndianDate(b.end)})`; }
-        function mfPeriodMatch(date,filters={}){ if(!date)return false; const v=String(date).slice(0,10); if(filters.from||filters.to){if(filters.from&&v<filters.from)return false;if(filters.to&&v>filters.to)return false;return true;} const f=mfNormalizeReportFilters(filters),b=mfAnnualBounds(f.year,f.basis); return !!(b.start&&v>=b.start&&v<=b.end); }
+        function mfPeriodMatch(date,filters={}){return financeDateInRange(date,filters);}
 
         function mfResolveDisbursalMode(loan){
             // The operational UI has always treated a missing legacy disbursalMode as Cash.
@@ -16697,7 +16736,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 // Do not split it by net-payment components; those are detailed in section 14.
                 if(x.includeDisb)add('disbursed',mfResolveDisbursalMode(x.loan).label,x.p.amount,x.loan.disbursalPaymentMeta);
             });
-            d.lender.forEach(x=>x.filteredRepayments.forEach(r=>add('lender',r.mode,(Number(r.principal)||0)+(Number(r.interest)||0)+(Number(r.gst)||0),r.paymentMeta)));
+            d.lender.forEach(x=>x.filteredRepayments.forEach(r=>add('lender',r.mode,mfLenderPaidAmount(r),r.paymentMeta)));
             d.payroll.forEach(x=>add('salary',x.sp.mode,x.sp.amount,x.sp.paymentMeta));
             d.expenses.forEach(x=>add('expense',x.mode,x.amount,x.paymentMeta));
             return Object.entries(map).sort((a,b)=>(b[1].collections+b[1].disbursed+b[1].lender+b[1].opex)-(a[1].collections+a[1].disbursed+a[1].lender+a[1].opex)).map(([mode,v])=>({mode,...v}));
@@ -16736,7 +16775,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             const p=state.products?.[loan?.product],b=mfAnnualBounds(year,basis); if(!p||!loan?.disbursalDate||String(loan.disbursalDate).slice(0,10)>b.end)return 0;
             return mfPrincipalOutstandingThrough(loan,b.end);
         }
-        function mfAnnualBorrowingAdded(year,basis='calendar'){ const b=mfAnnualBounds(year,basis); return (state.borrowings||[]).reduce((s,x)=>{const d=String(x.date||'').slice(0,10);return d>=b.start&&d<=b.end?s+Math.max(0,Number(x.amount)||0):s;},0); }
+        function mfAnnualBorrowingAdded(year,basis='calendar'){ const b=mfAnnualBounds(year,basis); return (state.borrowings||[]).reduce((s,x)=>{const d=String(x.date||x.borrowDate||x.borrowingDate||'').slice(0,10);return d>=b.start&&d<=b.end?s+Math.max(0,Number(x.amount)||0):s;},0); }
         function mfAnnualMonthlyTrend(year,basis='calendar'){
             const b=mfAnnualBounds(year,basis), rows=[]; if(!b.start||!b.end)return rows;
             const start=new Date(`${b.start}T00:00:00Z`), end=new Date(`${b.end}T00:00:00Z`);
@@ -16757,7 +16796,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             const start=mfAnnualBounds(r.year,r.basis).start,end=mfAnnualBounds(r.year,r.basis).end;
             const accounts=Array.isArray(state.paymentAccounts)?state.paymentAccounts:[];
             const rows=new Map(),cash={in:0,out:0,deposit:0,withdrawal:0,loanDisbursed:0,customerReceipts:0,capitalReceived:0,capitalRepaid:0,expenses:0,salaries:0,otherIn:0,otherOut:0,items:0};
-            const inPeriod=d=>{const x=String(d||'').slice(0,10);return x>=start&&x<=end;};
+            const inPeriod=d=>mfPeriodMatch(d,{from:start,to:end});
             const ensure=(id,name,owner)=>{const key=String(id||'UNKNOWN');if(!rows.has(key))rows.set(key,{bankId:key,bank:name||'Bank not recorded',ownership:owner||'UNCLASSIFIED',in:0,out:0,loanDisbursed:0,customerReceipts:0,capitalReceived:0,capitalRepaid:0,expenses:0,salaries:0,otherIn:0,otherOut:0,items:0});return rows.get(key);};
             const add=(date,type,direction,amount,mode,meta)=>{
                 if(!inPeriod(date)||!(Number(amount)>0))return;
@@ -16790,11 +16829,11 @@ document.addEventListener('DOMContentLoaded',()=>{
                 (l.pendingParts||[]).forEach(x=>add(x.date,'Customer Collection','IN',x.amount,x.mode,x.paymentMeta));
                 mfClosedPartReceipts(l).forEach(x=>add(x.date,'Customer Collection','IN',x.amount,x.mode,x.paymentMeta));
                 mfRecordedPenalties(l).forEach(x=>add(x.receivedDate,'Customer Collection','IN',x.amount,x.mode,x.paymentMeta));
-                if(l.foreclosureData)add(l.foreclosureData.settlementDate,'Customer Collection','IN',l.foreclosureData.settlementAmount,l.foreclosureData.mode,l.foreclosureData.paymentMeta);
+                if(l.foreclosed&&l.foreclosureData)add(l.foreclosureData.settlementDate,'Customer Collection','IN',l.foreclosureData.settlementAmount,l.foreclosureData.mode,l.foreclosureData.paymentMeta);
                 if(l.postMaturitySettlement)add(l.postMaturitySettlement.settlementDate,'Customer Collection','IN',l.postMaturitySettlement.actualReceived,l.postMaturitySettlement.mode,l.postMaturitySettlement.paymentMeta);
             });
             (state.borrowings||[]).forEach(b=>{
-                add(b.date||b.borrowDate,'Capital Borrowing Received','IN',mfBorrowingReceived(b),b.receivedMode,b.receivedPaymentMeta);
+                add(b.date||b.borrowDate||b.borrowingDate,'Capital Borrowing Received','IN',mfBorrowingReceived(b),b.receivedMode,b.receivedPaymentMeta);
                 (b.repayments||[]).forEach(x=>add(x.date,'Capital Borrowing Repayment','OUT',mfLenderPaidAmount(x),x.mode,x.paymentMeta));
             });
             (state.expenses||[]).forEach(x=>add(x.date,'Expense','OUT',x.amount,x.mode,x.paymentMeta));
@@ -16822,7 +16861,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             const ensureReceipt=(id,name,owner)=>{const key=String(id||'UNKNOWN');if(!receiptMap.has(key))receiptMap.set(key,{bankId:key,bank:name||'Bank not recorded',ownership:owner||'UNCLASSIFIED',collections:0,principal:0,interest:0,preEmi:0,other:0,unallocated:0});return receiptMap.get(key);};
             const metaOf=x=>x?.paymentMeta||x?.meta||x||{};
             const partsOf=m=>{const z=metaOf(m);for(const a of [z.components,z.paymentComponents,z.parts,z.componentDetails])if(Array.isArray(a)&&a.length)return a;return [];};
-            const inPeriod=d=>{const x=String(d||'').slice(0,10);return !!x&&x>=start&&x<=end;};
+            const inPeriod=d=>mfPeriodMatch(d,{from:start,to:end});
             const splitReceipt=(date,amount,mode,meta,alloc={})=>{
                 const total=Number(amount)||0;if(!inPeriod(date)||total<=0)return;
                 const root=metaOf(meta);let parts=partsOf(root);
@@ -16857,7 +16896,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 closedParts.forEach(x=>{if(inPeriod(x.date))splitReceipt(x.date,Number(x.amount)||0,x.mode,x.paymentMeta,{principal:Number(x.amount)||0,other:0});});
                 mfRecordedPenalties(l).forEach(x=>{if(inPeriod(x.receivedDate))splitReceipt(x.receivedDate,Number(x.amount)||0,x.mode,x.paymentMeta,{other:Number(x.amount)||0});});
                 const fd=l.foreclosureData;
-                if(fd&&inPeriod(fd.settlementDate))splitReceipt(fd.settlementDate,Number(fd.settlementAmount)||0,fd.mode,fd.paymentMeta,{principal:Number(fd.principalPaid)||0,interest:Number(fd.preClosureInterest)||0,other:Math.max(0,(Number(fd.settlementAmount)||0)-(Number(fd.principalPaid)||0)-(Number(fd.preClosureInterest)||0))});
+                if(l.foreclosed&&fd&&inPeriod(fd.settlementDate))splitReceipt(fd.settlementDate,Number(fd.settlementAmount)||0,fd.mode,fd.paymentMeta,{principal:Number(fd.principalPaid)||0,interest:Number(fd.preClosureInterest)||0,other:Math.max(0,(Number(fd.settlementAmount)||0)-(Number(fd.principalPaid)||0)-(Number(fd.preClosureInterest)||0))});
                 const pm=l.postMaturitySettlement;
                 if(pm&&inPeriod(pm.settlementDate)){
                     const c=getPostMaturitySettlementCalc(l,pm.settlementDate),a=mfSettlementAllocation(l,Number(pm.actualReceived)||0,c);
@@ -17011,17 +17050,17 @@ document.addEventListener('DOMContentLoaded',()=>{
             const ensureLoan=(loan,p)=>{
                 const key=`${loan.id}|${sourceKey(p)}`;
                 if(!loanMap.has(key)){
-                    const product=state.products?.[loan.product]||{},all=fundingParts(loan),total=all.reduce((n,x)=>n+x.amount,0),share=total>0?p.amount/total:1/Math.max(1,all.length);
-                    loanMap.set(key,{date:String(loan.disbursalDate||''),loanId:String(loan.id||''),customer:String(loan.name||''),source:p.bankName,bankId:p.bankId,ownership:p.owner,disbursed:Number(p.amount)||0,grossPrincipal:(Number(product.amount)||0)*share,recovered:0,channels:{},transactionCount:0});
+
+                    loanMap.set(key,{date:String(loan.disbursalDate||'').slice(0,10),loanId:String(loan.id||''),customer:String(loan.name||''),source:p.bankName,bankId:p.bankId,ownership:p.owner,disbursed:0,grossPrincipal:0,recovered:0,channels:{},transactionCount:0});
                 }
                 return loanMap.get(key);
             };
             const addException=(date,loan,type,amount,issue)=>{
-                const key=[date,loan.id,type,issue].join('|');
-                if(!exceptions.some(x=>x._key===key))exceptions.push({date,loanId:loan.id,customer:loan.name,type,amount:Number(amount)||0,issue,_key:key});
+                // One row per issue occurrence, including identical payments on the same date.
+                exceptions.push({date,loanId:loan.id,customer:loan.name,type,amount:Number(amount)||0,issue});
             };
             const addRecovery=(loan,amount,meta,mode,date,type)=>{
-                if(!(Number(amount)>0)||!date||date<start||date>end)return;
+                if(!(Number(amount)>0)||!mfValidIsoDate(date)||date<start||date>end)return;
                 const fp=fundingParts(loan);
                 if(!fp.length){addException(date,loan,type,amount,'Original disbursal source metadata is absent; source not inferred');return;}
                 const total=fp.reduce((n,x)=>n+x.amount,0);
@@ -17047,16 +17086,16 @@ document.addEventListener('DOMContentLoaded',()=>{
                         addException(date,loan,type,ch.amount,`Actual recovery channel ${channelLabel} has no linked bank account`);
                     }
                     fp.forEach(part=>{
-                        const share=total>0?part.amount/total:1/fp.length,allocated=ch.amount*share,src=ensureSource(part),lr=ensureLoan(loan,part);
+                        const share=total>0?part.amount/total:1/fp.length,allocated=ch.amount*share,src=ensureSource(part),lr=loanMap.get(`${loan.id}|${sourceKey(part)}`);
                         src.recovered+=allocated;src.loanIds.add(String(loan.id));src.channels[channelLabel]=(src.channels[channelLabel]||0)+allocated;
-                        lr.recovered+=allocated;lr.channels[channelLabel]=(lr.channels[channelLabel]||0)+allocated;lr.transactionCount++;
+                    if(lr){lr.recovered+=allocated;lr.channels[channelLabel]=(lr.channels[channelLabel]||0)+allocated;lr.transactionCount++;}
                     });
                 });
             };
             (state.loans||[]).forEach(loan=>{
                 const product=state.products?.[loan.product]||{},principal=Number(product.amount)||0,fp=fundingParts(loan);
                 const disbDate=String(loan.disbursalDate||'').slice(0,10);
-                if(disbDate>=start&&disbDate<=end){
+                if(start && mfValidIsoDate(disbDate) && disbDate>=start&&disbDate<=end){
                     if(!fp.length)addException(disbDate,loan,'Loan Disbursement',principal,'Original disbursal source metadata is absent; source not inferred');
                     else{
                         const total=fp.reduce((n,x)=>n+x.amount,0),recorded=Number(loan.disbursalPaymentMeta?.transactionAmount??total);
@@ -17064,6 +17103,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                         if(Math.abs(total-recorded)>0.02)addException(disbDate,loan,'Loan Disbursement',recorded,`Recorded disbursal components (${total.toFixed(2)}) do not reconcile to transaction total (${recorded.toFixed(2)})`);
                         fp.forEach(part=>{
                             const share=total>0?part.amount/total:1/fp.length,src=ensureSource(part),lr=ensureLoan(loan,part);
+                        lr.disbursed+=part.amount;lr.grossPrincipal+=principal*share;
                             src.disbursed+=part.amount;src.grossPrincipal+=principal*share;src.loanIds.add(String(loan.id));src.disbIds.add(String(loan.id));
                         });
                     }
@@ -17080,13 +17120,13 @@ document.addEventListener('DOMContentLoaded',()=>{
                 (loan.pendingParts||[]).forEach(part=>addRecovery(loan,Number(part.amount)||0,part.paymentMeta,part.mode,String(part.date||'').slice(0,10),'Partial Collection'));
                 mfClosedPartReceipts(loan).forEach(part=>addRecovery(loan,Number(part.amount)||0,part.paymentMeta,part.mode,String(part.date||'').slice(0,10),'Closed Loan Partial Collection'));
                 mfRecordedPenalties(loan).forEach(x=>addRecovery(loan,Number(x.amount)||0,x.paymentMeta,x.mode,String(x.receivedDate||'').slice(0,10),'Penalty Receipt'));
-                const fd=loan.foreclosureData;if(fd)addRecovery(loan,Number(fd.settlementAmount)||0,fd.paymentMeta,fd.mode,String(fd.settlementDate||'').slice(0,10),'Foreclosure');
+                const fd=loan.foreclosureData;if(loan.foreclosed&&fd)addRecovery(loan,Number(fd.settlementAmount)||0,fd.paymentMeta,fd.mode,String(fd.settlementDate||'').slice(0,10),'Foreclosure');
                 const pm=loan.postMaturitySettlement;if(pm)addRecovery(loan,Number(pm.actualReceived)||0,pm.paymentMeta,pm.mode,String(pm.settlementDate||'').slice(0,10),'Post-Maturity Settlement');
             });
                         const rows=[...sourceMap.values()].map(x=>({...x,loanCount:x.disbIds.size,loanIds:[...x.disbIds],earlierLoanIds:[...x.loanIds].filter(id=>!x.disbIds.has(id)),channels:Object.entries(x.channels).map(([channel,amount])=>({channel,amount})).sort((a,b)=>b.amount-a.amount)})).sort((a,b)=>b.recovered-a.recovered);
             const matrixRows=[];rows.forEach(row=>row.channels.forEach(c=>matrixRows.push({bank:row.bank,ownership:row.ownership,channel:c.channel,amount:c.amount,bankId:row.bankId})));
-            const loanRows=[...loanMap.values()].map(x=>({...x,channels:Object.entries(x.channels).map(([channel,amount])=>({channel,amount})).sort((a,b)=>b.amount-a.amount)})).sort((a,b)=>String(a.customer).localeCompare(String(b.customer))||String(a.loanId).localeCompare(String(b.loanId))||String(a.source).localeCompare(String(b.source)));
-            return {rows,matrixRows,details:loanRows,exceptions:exceptions.map(({_key,...x})=>x),period:{start,end},note:'Original funding source is linked by Loan ID. Actual receipt channel is independently shown. Mixed receipts are expanded by their stored component amounts; multi-bank funding uses proportional attribution only for source analysis. Cash is never reported as a bank credit.'};
+            const loanRows=[...loanMap.values()].map(x=>({...x,channels:Object.entries(x.channels).map(([channel,amount])=>({channel,amount})).sort((a,b)=>b.amount-a.amount)})).sort(mf35TraceOrder);
+            return {rows,matrixRows,details:loanRows,exceptions:exceptions.sort(mf35TraceOrder),period:{start,end},note:'Original funding source is linked by Loan ID. Actual receipt channel is independently shown. Mixed receipts are expanded by their stored component amounts; multi-bank funding uses proportional attribution only for source analysis. Cash is never reported as a bank credit.'};
         }
 
 
@@ -17143,7 +17183,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 (l.pendingParts||[]).forEach(part=>{if(inPeriod(part.date))add('collections',part.mode,part.amount,part.paymentMeta||null);});
                 mfClosedPartReceipts(l).forEach(part=>{if(inPeriod(part.date))add('collections',part.mode,part.amount,part.paymentMeta||null);});
                 mfRecordedPenalties(l).forEach(p=>{if(inPeriod(p.receivedDate))add('collections',p.mode,p.amount,p.paymentMeta||null);});
-                const fd=l.foreclosureData;if(fd&&inPeriod(fd.settlementDate))add('collections',fd.mode,fd.settlementAmount,fd.paymentMeta||null);
+                const fd=l.foreclosureData;if(l.foreclosed&&fd&&inPeriod(fd.settlementDate))add('collections',fd.mode,fd.settlementAmount,fd.paymentMeta||null);
                 const pm=l.postMaturitySettlement;if(pm&&inPeriod(pm.settlementDate))add('collections',pm.mode,pm.actualReceived,pm.paymentMeta||null);
                 if(inPeriod(l.disbursalDate)){
                     // Only actual source component allocations are shown here. Gross principal
@@ -17153,7 +17193,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 }
             });
             (state.borrowings||[]).forEach(b=>{
-                (b.repayments||[]).forEach(x=>{if(inPeriod(x.date))add('lender',x.mode,(Number(x.principal)||0)+(Number(x.interest)||0)+(Number(x.gst)||0),x.paymentMeta||null);});
+                (b.repayments||[]).forEach(x=>{if(inPeriod(x.date))add('lender',x.mode,mfLenderPaidAmount(x),x.paymentMeta||null);});
             });
             (state.expenses||[]).forEach(x=>{if(inPeriod(x.date))add('opex',x.mode,x.amount,x.paymentMeta||null);});
             (state.staff||[]).forEach(st=>(st.salaryPayments||[]).forEach(x=>{if(inPeriod(x.date))add('opex',x.mode,x.amount,x.paymentMeta||null);}));
@@ -17171,10 +17211,10 @@ document.addEventListener('DOMContentLoaded',()=>{
 
         // Read-only exception list for source traceability. It never edits financial records.
         function mfBuildAnnualSourceExceptions(r){
-            const out=[], seen=new Set();
+            const out=[];
             const inPeriod=date=>mfPeriodMatch(String(date||'').slice(0,10),{year:r.year,basis:r.basis});
             const push=(date,id,type,direction,amount,customer,mode,reason)=>{
-                const key=[date,id,type,direction,reason].join('|');if(seen.has(key))return;seen.add(key);
+
                 out.push([date||'',id||'',type||'',direction||'',Number(amount)||0,customer||'',mode||'',reason]);
             };
             const inspect=(date,id,type,direction,amount,customer,mode,meta)=>{
@@ -17201,17 +17241,17 @@ document.addEventListener('DOMContentLoaded',()=>{
                 });
                 (l.pendingParts||[]).forEach((x,i)=>inspect(x.date,`PART-${l.id}-${i+1}`,'Partial Collection','IN',x.amount,l.name,x.mode,x.paymentMeta));
                 mfClosedPartReceipts(l).forEach((x,i)=>inspect(x.date,`CLOSED-PART-${l.id}-${i+1}`,'Closed Loan Partial Collection','IN',x.amount,l.name,x.mode,x.paymentMeta));
-                if(l.foreclosureData)inspect(l.foreclosureData.settlementDate,`FORECLOSE-${l.id}`,'Foreclosure','IN',l.foreclosureData.settlementAmount,l.name,l.foreclosureData.mode,l.foreclosureData.paymentMeta);
+                if(l.foreclosed&&l.foreclosureData)inspect(l.foreclosureData.settlementDate,`FORECLOSE-${l.id}`,'Foreclosure','IN',l.foreclosureData.settlementAmount,l.name,l.foreclosureData.mode,l.foreclosureData.paymentMeta);
                 if(l.postMaturitySettlement)inspect(l.postMaturitySettlement.settlementDate,`SETTLE-${l.id}`,'Post-Maturity Settlement','IN',l.postMaturitySettlement.actualReceived,l.name,l.postMaturitySettlement.mode,l.postMaturitySettlement.paymentMeta);
                 mfRecordedPenalties(l).forEach((x,i)=>inspect(x.receivedDate,`PENALTY-${l.id}-${i+1}`,'Penalty Receipt','IN',x.amount,l.name,x.mode,x.paymentMeta));
             });
             (state.expenses||[]).forEach((x,i)=>inspect(x.date,`EXP-${x.id||i}`,'Expense','OUT',x.amount,x.desc||x.category,x.mode,x.paymentMeta));
             (state.staff||[]).forEach(st=>(st.salaryPayments||[]).forEach((x,i)=>inspect(x.date,`SAL-${st.id}-${i}`,'Payroll','OUT',x.amount,st.name,x.mode,x.paymentMeta)));
             (state.borrowings||[]).forEach(b=>{
-                if(b.receivedPaymentMeta)inspect(b.date||b.borrowDate,`BORROW-IN-${b.id}`,'Capital Borrowing Received','IN',b.receivedPaymentMeta.transactionAmount??b.amount,b.name||b.lenderName,b.receivedMode,b.receivedPaymentMeta);
+                inspect(b.date||b.borrowDate||b.borrowingDate,`BORROW-IN-${b.id}`,'Capital Borrowing Received','IN',mfBorrowingReceived(b),b.name||b.lenderName,b.receivedMode||b.mode,b.receivedPaymentMeta||b.paymentMeta);
                 (b.repayments||[]).forEach((x,i)=>inspect(x.date,`BORROW-PAY-${b.id}-${i}`,'Capital Borrowing Repayment','OUT',mfLenderPaidAmount(x),b.name||b.lenderName,x.mode,x.paymentMeta));
             });
-            return out;
+            return out.sort(mf35TxOrder);
         }
 
         // Section 12: read-only, channel-by-channel reconciliation. It keeps Cash separate from
@@ -17281,7 +17321,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             (state.borrowings||[]).forEach(b=>(b.repayments||[]).forEach(x=>{add(x.date,'out',x.mode,Number(mfLenderPaidAmount(x)),x.paymentMeta||null);}));
             (state.expenses||[]).forEach(x=>{add(x.date,'out',x.mode,x.amount,x.paymentMeta||null);});
             (state.staff||[]).forEach(st=>(st.salaryPayments||[]).forEach(x=>{add(x.date,'out',x.mode,x.amount,x.paymentMeta||null);}));
-            (state.borrowings||[]).forEach(b=>add(b.date||b.borrowDate,'in',b.receivedMode||b.mode,mfBorrowingReceived(b),b.receivedPaymentMeta||b.paymentMeta));
+            (state.borrowings||[]).forEach(b=>add(b.date||b.borrowDate||b.borrowingDate,'in',b.receivedMode||b.mode,mfBorrowingReceived(b),b.receivedPaymentMeta||b.paymentMeta));
             let deposits=0,withdrawals=0;
             (state.paymentTransfers||[]).forEach(m=>{
                 const date=String(m.date||'').slice(0,10),amount=Number(m.amount);
@@ -17334,7 +17374,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             const {foreclosure:foreclosureDetails,settlement:settlementDetails}=mfLoanwiseClosureDetails(viewLoans.map(x=>x.loan),d=>mfPeriodMatch(d,f));
             const foreclosureRows={...mfLoanwiseTotals(foreclosureDetails,['principal','interest','fee','gst','received']),details:foreclosureDetails};
             const settlementRows={...mfLoanwiseTotals(settlementDetails,['principal','interest','preEmi','waiver','received']),details:settlementDetails};
-            const lenderPayments=d.lender.reduce((s,x)=>s+x.filteredRepayments.reduce((a,r)=>a+(Number(r.principal)||0)+(Number(r.interest)||0)+(Number(r.gst)||0),0),0);
+            const lenderPayments=d.lender.reduce((s,x)=>s+x.filteredRepayments.reduce((a,r)=>a+mfLenderPaidAmount(r),0),0);
             const capitalBorrowed=mfAnnualBorrowingAdded(year,basis), capitalDisbursed=disbLoans.reduce((s,x)=>s+(Number(x.p.amount)||0),0), customerPayout=disbLoans.reduce((sum,x)=>sum+mfNetLoanPayout(x.loan,x.p),0), netCashMovement=c.total+capitalBorrowed-customerPayout-lenderPayments-(Number(d.lenderUpfront)||0)-d.opex;
             const revenueComponents=[['File Charges',d.file],['Customer Interest',d.interest],['Pre-EMI Interest',d.preEmiInterest],['Late Penalties',d.penalty],['Pre-Closure Interest',d.preClosureInterest],['Foreclosure Fees',d.foreclosureFee],['Post-Maturity Recovery Interest',d.postMaturityInterest]];
             const revenueCalculated=revenueComponents.reduce((s,x)=>s+(Number(x[1])||0),0);
@@ -17347,7 +17387,8 @@ document.addEventListener('DOMContentLoaded',()=>{
                 ['Mode Reconciliation — Collections',modeRows.reduce((s,x)=>s+x.collections,0),c.total,Math.abs(modeRows.reduce((s,x)=>s+x.collections,0)-c.total)<=0.005?'PASS':'CHECK'],
                 ['Mode Reconciliation — Disbursement',modeRows.reduce((s,x)=>s+x.disbursed,0),capitalDisbursed,Math.abs(modeRows.reduce((s,x)=>s+x.disbursed,0)-capitalDisbursed)<=0.005?'PASS':'CHECK']
             ];
-            const modeDataQuality=[]; const pb=mfAnnualBounds(year,basis); (state.loans||[]).forEach(l=>{const dd=String(l.disbursalDate||'').slice(0,10);if(dd>=pb.start&&dd<=pb.end){const raw=String(l.disbursalMode??l.disbursementMode??l.loanDisbursalMode??'').trim();if(!raw)modeDataQuality.push({id:l.id,name:l.name,disbursalDate:dd,storedMode:'',effectiveMode:'Cash',issue:'Legacy record has no explicit stored disbursalMode. Reporting uses the application legacy Cash fallback only; the record is not rewritten and no mode is inferred from any customer collection or other transaction.'});}});
+            const missingProductRows=disbLoans.filter(x=>x.p.missingProduct).map(x=>({unlinked:true,id:x.loan.id,name:x.loan.name,disbursalDate:x.loan.disbursalDate,issue:'Product not linked. Original principal and file charge are unknown. Recorded receipts are retained.'}));
+            const modeDataQuality=missingProductRows; const pb=mfAnnualBounds(year,basis); (state.loans||[]).forEach(l=>{const dd=String(l.disbursalDate||'').slice(0,10);if(dd>=pb.start&&dd<=pb.end){const raw=String(l.disbursalMode??l.disbursementMode??l.loanDisbursalMode??'').trim();if(!raw)modeDataQuality.push({id:l.id,name:l.name,disbursalDate:dd,storedMode:'',effectiveMode:'Cash',issue:'Legacy record has no explicit stored disbursalMode. Reporting uses the application legacy Cash fallback only; the record is not rewritten and no mode is inferred from any customer collection or other transaction.'});}});
             const monthly=mfAnnualMonthlyTrend(year,basis), loanTypeRows=mfAnnualLoanTypeSummary(d), productRows=mfAnnualProductRows(year,d,portfolio);
             // Annual-vs-monthly integrity gate: every monthly report line must roll up to the
             // same canonical annual snapshot. This is a read-only audit; it never rewrites data.
@@ -17725,7 +17766,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             channelSummaryRows.push(['TOTAL MONEY IN / OUT',scr.totals.moneyIn,scr.totals.moneyIn?100:0,scr.totals.moneyOut,scr.totals.moneyOut?100:0,scr.totals.moneyIn-scr.totals.moneyOut]);
             mfExcelAddSheet(wb,'12D_Channel_Summary','MONEY IN / MONEY OUT — CHANNEL COMPARISON (PDF PARITY)',scope,['Payment Channel / Source','Money In (₹)','Share of In (%)','Money Out (₹)','Share of Out (%)','Net (In − Out) (₹)'],channelSummaryRows,[40,22,16,22,16,24]);
             mfExcelAddSheet(wb,'12_Reconciliation','MATHEMATICAL RECONCILIATION — READ ONLY',scope,['Check','Calculated','Reported','Result'],r.reconciliation,[48,22,22,16]);
-            mfExcelAddSheet(wb,'13_Data_Quality','REPORTING DATA QUALITY CONTROL',scope,['Issue Type','Loan ID','Customer','Detail'],r.modeDataQuality.length?r.modeDataQuality.map(x=>['Legacy Disbursal Mode',x.id,x.name,`${x.disbursalDate||''} · Stored: ${x.storedMode||'MISSING'} · Effective report mode: ${x.effectiveMode||'Cash'} · ${x.issue}`]):[['No exception detected','','','All selected-year disbursement records contain a stored mode or follow the application default Cash semantics.']],[30,20,30,90]);
+            mfExcelAddSheet(wb,'13_Data_Quality','REPORTING DATA QUALITY CONTROL',scope,['Issue Type','Loan ID','Customer','Detail'],r.modeDataQuality.length?r.modeDataQuality.map(x=>x.unlinked?['Product not linked',x.id,x.name,x.disbursalDate+' '+x.issue]:['Legacy Disbursal Mode',x.id,x.name,`${x.disbursalDate||''} · Stored: ${x.storedMode||'MISSING'} · Effective report mode: ${x.effectiveMode||'Cash'} · ${x.issue}`]):[['No exception detected','','','All selected-year disbursement records contain a stored mode or follow the application default Cash semantics.']],[30,20,30,90]);
             const sourceExceptions=mfBuildAnnualSourceExceptions(r);
             mfExcelAddSheet(wb,'13B_Source_Exceptions','MISSING / UNLINKED PAYMENT SOURCES — REVIEW REQUIRED',scope,['Date','Transaction ID','Transaction Type','Direction','Amount (₹)','Customer / Loan','Stored Mode','Exception'],sourceExceptions.length?sourceExceptions:[['','','','',0,'','','No missing/unlinked source exception detected in the selected reporting period.']],[16,24,28,14,18,28,20,48]);
             const statementLines=(state.paymentStatementLines||[]).filter(x=>String(x.date||'').slice(0,10)>=mfAnnualBounds(r.year,r.basis).start&&String(x.date||'').slice(0,10)<=mfAnnualBounds(r.year,r.basis).end);
@@ -17758,18 +17799,19 @@ document.addEventListener('DOMContentLoaded',()=>{
             mfExcelAddSheet(wb,'14B_Source_Recovery_Matrix','SECTION 13 — RECOVERY CHANNEL BY ORIGINAL FUNDING SOURCE',scope,['Funding Source','Ownership','Bank Account ID',...matrixChannels,'Total Recovery'],matrixRows,[30,18,24,...matrixChannels.map(()=>24),24]);
 
             const traceChannels=mfFundingChannelList(fsr.details);
-            const traceData=fsr.details.slice().sort((a,b)=>mfFundingOwnerRank(a.ownership)-mfFundingOwnerRank(b.ownership)||String(mfFundingAccountLabel(a.source,a.bankId)).localeCompare(String(mfFundingAccountLabel(b.source,b.bankId)))||String(a.loanId).localeCompare(String(b.loanId))).map(x=>({x,label:mfFundingAccountLabel(x.source,x.bankId),map:mfFundingChannelMap(x)}));
+            const traceData=fsr.details.slice().sort(mf35TraceOrder).map(x=>({x,label:mfFundingAccountLabel(x.source,x.bankId),map:mfFundingChannelMap(x)}));
             const traceRows=[],grand={ids:new Set(),gross:0,payout:0,recovery:0,channels:new Map()};
+            traceData.forEach(d=>{const x=d.x;traceRows.push([x.date,x.loanId,x.customer,d.label,x.ownership,x.grossPrincipal,x.disbursed,x.recovered,x.disbursed?x.recovered/x.disbursed*100:0,...traceChannels.map(c=>d.map.get(c)||0)]);});
             for(const owner of MF_FUNDING_OWNER_ORDER){
                 const arr=traceData.filter(d=>(d.x.ownership||'UNCLASSIFIED')===owner); if(!arr.length)continue;
-                traceRows.push([owner+' — OWNERSHIP GROUP',...Array(8+traceChannels.length).fill('')]);
+
                 const sub={ids:new Set(),gross:0,payout:0,recovery:0,channels:new Map()};
-                arr.forEach(d=>{const x=d.x;sub.ids.add(x.loanId);sub.gross+=Number(x.grossPrincipal)||0;sub.payout+=Number(x.disbursed)||0;sub.recovery+=Number(x.recovered)||0;grand.ids.add(x.loanId);grand.gross+=Number(x.grossPrincipal)||0;grand.payout+=Number(x.disbursed)||0;grand.recovery+=Number(x.recovered)||0;traceChannels.forEach(c=>{const v=d.map.get(c)||0;sub.channels.set(c,(sub.channels.get(c)||0)+v);grand.channels.set(c,(grand.channels.get(c)||0)+v);});traceRows.push([x.date,x.loanId,x.customer,d.label,x.ownership,x.grossPrincipal,x.disbursed,x.recovered,x.disbursed?x.recovered/x.disbursed*100:0,...traceChannels.map(c=>d.map.get(c)||0)]);});
+                arr.forEach(d=>{const x=d.x;sub.ids.add(x.loanId);sub.gross+=Number(x.grossPrincipal)||0;sub.payout+=Number(x.disbursed)||0;sub.recovery+=Number(x.recovered)||0;grand.ids.add(x.loanId);grand.gross+=Number(x.grossPrincipal)||0;grand.payout+=Number(x.disbursed)||0;grand.recovery+=Number(x.recovered)||0;traceChannels.forEach(c=>{const v=d.map.get(c)||0;sub.channels.set(c,(sub.channels.get(c)||0)+v);grand.channels.set(c,(grand.channels.get(c)||0)+v);});});
                 traceRows.push([owner+' SUBTOTAL — '+sub.ids.size+' unique loans','','','','',sub.gross,sub.payout,sub.recovery,sub.payout?sub.recovery/sub.payout*100:0,...traceChannels.map(c=>sub.channels.get(c)||0)]);
             }
             if(traceData.length)traceRows.push(['GRAND TOTAL',grand.ids.size+' unique loans','','','',grand.gross,grand.payout,grand.recovery,grand.payout?grand.recovery/grand.payout*100:0,...traceChannels.map(c=>grand.channels.get(c)||0)]);
-            mfExcelAddSheet(wb,'14C_Loan_Source_Trace','SECTION 13 — LOAN-WISE CONSOLIDATED SOURCE & RECOVERY',scope,['Disbursal Date / Group','Loan ID / Count','Customer','Original Funding Source','Ownership','Gross Principal Linked','Actual Payout','Attributed Total Recovery','Recovery / Payout (%)',...traceChannels],traceRows,[34,24,28,28,20,24,22,24,20,...traceChannels.map(()=>24)]);
-
+            mfExcelAddSheet(wb,'14C_Loan_Source_Trace','SECTION 13 — SOURCE-LINKED LOANS DISBURSED IN PERIOD AND THEIR IN-PERIOD RECOVERY',scope,['Disbursal Date / Group','Loan ID / Count','Customer','Original Funding Source','Ownership','Gross Principal Linked','Actual Payout','Attributed Total Recovery','Recovery / Payout (%)',...traceChannels],traceRows,[34,24,28,28,20,24,22,24,20,...traceChannels.map(()=>24)]);
+            mf36ReceiptSheet(wb,scope,r.d);
             mfExcelAddSheet(wb,'14D_Source_Exceptions','FUNDING SOURCE DATA QUALITY EXCEPTIONS',scope,['Date','Loan ID','Customer','Transaction Type','Amount','Exception / Review Required'],fsr.exceptions.map(x=>[x.date,x.loanId,x.customer,x.type,x.amount,x.issue]),[16,22,28,24,20,72]);
 
             const accountFlowRows=af.rows.map(x=>[mfFundingAccountLabel(x.bank,x.bankId),x.ownership||'UNCLASSIFIED',x.customerReceipts,x.capitalReceived,Math.max(0,x.in-x.customerReceipts-x.capitalReceived),x.in,x.loanDisbursed,x.capitalRepaid,x.expenses,x.salaries,Math.max(0,x.out-x.loanDisbursed-x.capitalRepaid-x.expenses-x.salaries),x.out,x.in-x.out]);
@@ -17885,18 +17927,19 @@ document.addEventListener('DOMContentLoaded',()=>{
 
             const detailChannels=mfFundingChannelList(fs.details);
             const detailWidths=detailChannels.length?`<col style="width:6.5%"><col style="width:5.5%"><col style="width:12%"><col style="width:12%"><col style="width:7%"><col style="width:7.5%"><col style="width:7.5%"><col style="width:7.5%"><col style="width:5.5%">${detailChannels.map(()=>`<col style="width:${(29/detailChannels.length).toFixed(2)}%">`).join('')}`:`<col style="width:9%"><col style="width:7%"><col style="width:17%"><col style="width:17%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:10%">`;
-            const detailsOrdered=fs.details.slice().sort((a,b)=>mfFundingOwnerRank(a.ownership)-mfFundingOwnerRank(b.ownership)||String(mfFundingAccountLabel(a.source,a.bankId)).localeCompare(String(mfFundingAccountLabel(b.source,b.bankId)))||String(a.loanId).localeCompare(String(b.loanId)));
+            const detailsOrdered=fs.details.slice().sort(mf35TraceOrder);
             const detailData=detailsOrdered.map(x=>({x,label:mfFundingAccountLabel(x.source,x.bankId),map:mfFundingChannelMap(x),owner:x.ownership||'UNCLASSIFIED'}));
             const grouped=[]; const grand={loans:new Set(),gross:0,payout:0,recovery:0,channels:new Map()};
+            detailData.forEach(d=>{const x=d.x;grouped.push(`<tr><td class="mf-txt">${esc(x.date)}</td><td class="mf-txt">${esc(x.loanId)}</td><td class="mf-txt">${esc(x.customer)}</td><td class="mf-txt">${esc(d.label)}</td><td class="mf-txt">${esc(x.ownership)}</td><td class="mf-num">${M(x.grossPrincipal)}</td><td class="mf-num">${M(x.disbursed)}</td><td class="mf-num">${M(x.recovered)}</td><td class="mf-num">${x.disbursed>0?pct(x.recovered,x.disbursed):'—'}</td>${detailChannels.map(c=>`<td class="mf-num">${M(d.map.get(c)||0)}</td>`).join('')}</tr>`);});
             for(const owner of MF_FUNDING_OWNER_ORDER){
                 const arr=detailData.filter(d=>d.owner===owner); if(!arr.length)continue;
                 const sub={loans:new Set(),gross:0,payout:0,recovery:0,channels:new Map()};
-                grouped.push(`<tr class="mf-fin-group"><th colspan="${9+detailChannels.length}">${ownerLabels[owner]}</th></tr>`);
-                arr.forEach(d=>{const x=d.x;sub.loans.add(x.loanId);sub.gross+=Number(x.grossPrincipal)||0;sub.payout+=Number(x.disbursed)||0;sub.recovery+=Number(x.recovered)||0;grand.loans.add(x.loanId);grand.gross+=Number(x.grossPrincipal)||0;grand.payout+=Number(x.disbursed)||0;grand.recovery+=Number(x.recovered)||0;detailChannels.forEach(c=>{const v=d.map.get(c)||0;sub.channels.set(c,(sub.channels.get(c)||0)+v);grand.channels.set(c,(grand.channels.get(c)||0)+v);});grouped.push(`<tr><td class="mf-txt">${esc(x.date)}</td><td class="mf-txt">${esc(x.loanId)}</td><td class="mf-txt">${esc(x.customer)}</td><td class="mf-txt">${esc(d.label)}</td><td class="mf-txt">${esc(x.ownership)}</td><td class="mf-num">${M(x.grossPrincipal)}</td><td class="mf-num">${M(x.disbursed)}</td><td class="mf-num">${M(x.recovered)}</td><td class="mf-num">${x.disbursed>0?pct(x.recovered,x.disbursed):'—'}</td>${detailChannels.map(c=>`<td class="mf-num">${M(d.map.get(c)||0)}</td>`).join('')}</tr>`);});
+
+                arr.forEach(d=>{const x=d.x;sub.loans.add(x.loanId);sub.gross+=Number(x.grossPrincipal)||0;sub.payout+=Number(x.disbursed)||0;sub.recovery+=Number(x.recovered)||0;grand.loans.add(x.loanId);grand.gross+=Number(x.grossPrincipal)||0;grand.payout+=Number(x.disbursed)||0;grand.recovery+=Number(x.recovered)||0;detailChannels.forEach(c=>{const v=d.map.get(c)||0;sub.channels.set(c,(sub.channels.get(c)||0)+v);grand.channels.set(c,(grand.channels.get(c)||0)+v);});});
                 grouped.push(`<tr class="mf-fin-subtotal"><td class="mf-txt" colspan="3">${ownerLabels[owner].replace(' OWNERSHIP','')} SUBTOTAL — ${sub.loans.size} unique loans</td><td class="mf-txt" colspan="2"></td><td class="mf-num">${M(sub.gross)}</td><td class="mf-num">${M(sub.payout)}</td><td class="mf-num">${M(sub.recovery)}</td><td class="mf-num">${sub.payout>0?pct(sub.recovery,sub.payout):'—'}</td>${detailChannels.map(c=>`<td class="mf-num">${M(sub.channels.get(c)||0)}</td>`).join('')}</tr>`);
             }
             if(detailData.length)grouped.push(`<tr class="mf-fin-total"><td class="mf-txt" colspan="3">GRAND TOTAL — ${grand.loans.size} unique loans</td><td class="mf-txt" colspan="2"></td><td class="mf-num">${M(grand.gross)}</td><td class="mf-num">${M(grand.payout)}</td><td class="mf-num">${M(grand.recovery)}</td><td class="mf-num">${grand.payout>0?pct(grand.recovery,grand.payout):'—'}</td>${detailChannels.map(c=>`<td class="mf-num">${M(grand.channels.get(c)||0)}</td>`).join('')}</tr>`);
-            const detailBody=grouped.join('')||`<tr><td class="mf-txt" colspan="${9+detailChannels.length}">No linked loan recovery detail.</td></tr>`;
+            const detailBody=grouped.join('')||`<tr><td class="mf-txt" colspan="${9+detailChannels.length}">No linked disbursements in this period.</td></tr>`;
 
             const flowRows=[
                 ['Customer Collections',flow.collections,null],
@@ -17934,9 +17977,9 @@ document.addEventListener('DOMContentLoaded',()=>{
                 <div class="mf-bankwise-block"><h3>B. Recovery Channel by Original Funding Source</h3><p class="mf-viz-subtitle">Attributed recovery from each funding source by the actual customer receipt channel. One line per source makes the recovery mix directly comparable.</p>
                     <table class="mf-fin-table mf-fin-tight"><colgroup>${matrixWidths}</colgroup><thead><tr><th class="mf-txt">Original Funding Source</th><th class="mf-txt">Ownership</th>${matrixChannels.map(c=>`<th class="mf-num">${esc(c)}</th>`).join('')}<th class="mf-num">Total Recovery</th></tr></thead><tbody>${matrixBody}</tbody>${matrixTotal}</table></div>
 
-                <div class="mf-bankwise-block"><h3>C. Loan-wise Consolidated Source &amp; Recovery</h3><p class="mf-viz-subtitle">Grouped by ownership: Non-bank → Personal → Company. Each group ends with a subtotal and the final row is the grand total. Recovery channels are shown as comparable amount columns instead of one crowded text cell.</p>
+                <div class="mf-bankwise-block"><h3>C. Source-linked Loans Disbursed in the Selected Period</h3><p class="mf-viz-subtitle">Sorted by disbursal date. Loans without funding details appear in E. Recovery here covers only these loans within the selected period. C2 lists every customer receipt, including receipts without a linked funding source. Ownership subtotals follow the dated rows.</p>
                     <table class="mf-fin-table mf-fin-tight"><colgroup>${detailWidths}</colgroup><thead><tr><th class="mf-txt">Disbursal Date</th><th class="mf-txt">Loan ID</th><th class="mf-txt">Customer</th><th class="mf-txt">Original Funding Source</th><th class="mf-txt">Ownership</th><th class="mf-num">Gross Principal Linked</th><th class="mf-num">Actual Payout</th><th class="mf-num">Total Recovery</th><th class="mf-num">Recovery / Payout</th>${detailChannels.map(c=>`<th class="mf-num">${esc(c)}</th>`).join('')}</tr></thead><tbody>${detailBody}</tbody></table></div>
-
+                ${mf36ReceiptHtml(r.d,true)}
                 <div class="mf-bankwise-block"><h3>D. Receipt Account Money Flow &amp; Recovery Allocation (selected year)</h3><p class="mf-viz-subtitle">Account-level actual money flow is shown separately from business inflow/outflow categories. Internal transfers and cash deposits/withdrawals are excluded from business flow control to prevent double counting; they remain visible in the account-wise detail below.</p>
                     <h4 class="mf-fin-subhead">Business Flow Control — identified business inflow and outflow</h4>
                     <table class="mf-fin-table"><colgroup><col style="width:46%"><col style="width:18%"><col style="width:18%"><col style="width:18%"></colgroup><thead><tr><th class="mf-txt">Flow Component</th><th class="mf-num">Money In (₹)</th><th class="mf-num">Money Out (₹)</th><th class="mf-num">Net Effect (₹)</th></tr></thead><tbody>${flowRows}</tbody><tfoot><tr><th class="mf-txt">TOTAL IDENTIFIED BUSINESS FLOW</th><th class="mf-num">${M(flow.totalIn)}</th><th class="mf-num">${M(flow.totalOut)}</th><th class="mf-num">${signed(flow.net)}</th></tr></tfoot></table>
@@ -17950,7 +17993,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                     <table class="mf-fin-table"><colgroup><col style="width:24%"><col style="width:10%"><col style="width:12%"><col style="width:11%"><col style="width:11%"><col style="width:10%"><col style="width:11%"><col style="width:11%"></colgroup><thead><tr><th class="mf-txt">Receipt Account</th><th class="mf-txt">Ownership</th><th class="mf-num">Total Customer Receipts</th><th class="mf-num">Principal Recovered</th><th class="mf-num">Interest Recovered</th><th class="mf-num">Pre-EMI Interest</th><th class="mf-num">Other Receipts</th><th class="mf-num">Unallocated</th></tr></thead><tbody>${receiptBody}</tbody>${receiptTotalRow}</table>
                     <p class="mf-fine-note">Principal and interest use the existing saved EMI/settlement allocation. Each component is apportioned to its recorded Cash or bank receipt source by the component amount. Unallocated means source metadata did not reconcile.</p></div>
 
-                <div class="mf-bankwise-block"><h3>E. Funding Source Exceptions</h3><p class="mf-viz-subtitle">Read-only list of missing or unlinked original funding details. No source is guessed.</p>
+                <div class="mf-bankwise-block"><h3>E. Funding Source Exceptions (${fs.exceptions.length})</h3><p class="mf-viz-subtitle">Read-only list of missing or unlinked original funding details. No source is guessed.</p>
                     <table class="mf-fin-table mf-fin-tight"><colgroup><col style="width:10%"><col style="width:12%"><col style="width:20%"><col style="width:18%"><col style="width:12%"><col style="width:28%"></colgroup><thead><tr><th class="mf-txt">Date</th><th class="mf-txt">Loan ID</th><th class="mf-txt">Customer</th><th class="mf-txt">Type</th><th class="mf-num">Amount</th><th class="mf-txt">Reason</th></tr></thead><tbody>${exceptionRows}</tbody></table></div>`;
         }
         function mfPrepareAnnualLayout(doc){
@@ -18094,7 +18137,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         }
         function openExecutiveReportPicker(kind){
             mfPendingExecutiveExport=kind==='pdf'?'pdf':'excel';
-            const basis=document.getElementById('exec-report-basis'); if(basis)basis.value='calendar';
+            const basis=document.getElementById('exec-report-basis'); if(basis&&!basis.value)basis.value='calendar';
             refreshExecutiveReportYears(); document.getElementById('modal-executive-report-picker')?.classList.add('active');
         }
         function updateExecutiveReportPeriodPreview(){
@@ -18140,7 +18183,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         let financeDetailSearched = false; // detail tables stay collapsed until the operator taps Search/Apply
 
         function financeDateInRange(dateStr, filters=financeFilters){
-            if(!dateStr) return false;
+            if(!dateStr||!mfValidIsoDate(dateStr)) return false;
             const d=String(dateStr).slice(0,10);
             if(filters.from && d < filters.from) return false;
             if(filters.to && d > filters.to) return false;
@@ -18148,7 +18191,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 const b=mfAnnualBounds(filters.year,filters.basis||'calendar');
                 if(b.start && (d < b.start || d > b.end)) return false;
             }
-            if(filters.month && d.slice(5,7)!==filters.month) return false;
+            if(filters.month && d.slice(5,7)!==String(filters.month).padStart(2,'0')) return false;
             return true;
         }
 
@@ -18156,7 +18199,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             const hasFilters=!!(filters.from||filters.to||filters.month||filters.year);
             let creditLoss=0, disbursed=[], file=0, interest=0, penalty=0, foreclosureFee=0, preClosureInterest=0, postMaturityInterest=0, preEmiInterest=0, settlementAmount=0, settlementWaiver=0;
             state.loans.forEach(l=>{
-                const p=state.products[l.product]; if(!p) return;
+                const p=state.products[l.product]||{name:'Product not linked',amount:null,fileCharge:null,missingProduct:true};
                 const disbDate=String(l.disbursalDate||'').slice(0,10);
                 // REPORTING RULE: a period filter separates the original disbursal event
                 // from activity that actually happened inside the selected period. A loan
@@ -18217,11 +18260,11 @@ document.addEventListener('DOMContentLoaded',()=>{
             });
             let lender=[]; let lenderInterest=0,lenderGst=0,lenderPrincipal=0,lenderUpfront=0;
             state.borrowings.forEach(b=>{
-                const reps=(b.repayments||[]).filter(r=>!hasFilters||financeDateInRange(r.date,filters));
+                const reps=(b.repayments||[]).filter(r=>!hasFilters||financeDateInRange(r.date,filters)).sort((a,b)=>mf35Date(a.date,b.date));
                 const prin=reps.reduce((a,x)=>a+(Number(x.principal)||0),0);
                 const int=reps.reduce((a,x)=>a+(Number(x.interest)||0),0);
                 const gst=reps.reduce((a,x)=>a+(Number(x.gst)||0),0);
-                const borrowingDate=String(b.date||'').slice(0,10);
+                const borrowingDate=String(b.date||b.borrowDate||b.borrowingDate||'').slice(0,10);
                 const includeUpfront=!hasFilters || financeDateInRange(borrowingDate,filters);
                 const processingFee=includeUpfront?(Number(b.processingFee)||0):0;
                 const processingGst=includeUpfront?(Number(b.processingGst)||0):0;
@@ -18229,13 +18272,18 @@ document.addEventListener('DOMContentLoaded',()=>{
                 const otherGst=includeUpfront?(Number(b.otherGst)||0):0;
                 const upfront=processingFee+processingGst+otherCharges+otherGst;
                 lenderPrincipal+=prin; lenderInterest+=int; lenderGst+=gst; lenderUpfront+=upfront;
-                if(reps.length || upfront) lender.push({b,prin,int,gst,processingFee,processingGst,otherCharges,otherGst,upfront,total:int+gst+upfront,filteredRepayments:reps,includeUpfront});
+                if(reps.length || upfront || (includeUpfront && Number(b.amount)>0)) lender.push({b,prin,int,gst,processingFee,processingGst,otherCharges,otherGst,upfront,total:int+gst+upfront,filteredRepayments:reps,includeUpfront});
             });
             let payroll=[], salaries=0;
             state.staff.forEach(st=>(st.salaryPayments||[]).forEach(sp=>{if(!hasFilters||financeDateInRange(sp.date,filters)){ salaries+=Number(sp.amount)||0; payroll.push({st,sp}); }}));
             let expenses=state.expenses.filter(x=>!hasFilters||financeDateInRange(x.date,filters));
             let generalExp=expenses.reduce((a,x)=>a+(Number(x.amount)||0),0);
             const gross=file+interest+penalty+foreclosureFee+preClosureInterest+postMaturityInterest+preEmiInterest, lenderCost=lenderInterest+lenderGst+lenderUpfront, opex=salaries+generalExp, net=gross-lenderCost-opex;
+            payroll.sort((a,b)=>mf35Date(a.sp.date,b.sp.date)||String(a.st.name).localeCompare(String(b.st.name)));
+            expenses.sort((a,b)=>mf35Date(a.date,b.date));
+            disbursed.sort((a,b)=>mf35Date(a.loan.disbursalDate,b.loan.disbursalDate)||String(a.loan.id).localeCompare(String(b.loan.id)));
+            const firstEvent=x=>[x.includeUpfront?(x.b.date||x.b.borrowDate||x.b.borrowingDate):null,x.filteredRepayments[0]?.date].filter(Boolean).sort()[0];
+            lender.sort((a,b)=>mf35Date(firstEvent(a),firstEvent(b)));
             return {creditLoss,netAfterLoss:net-creditLoss,disbursed,file,interest,penalty,foreclosureFee,preClosureInterest,postMaturityInterest,preEmiInterest,settlementAmount,settlementWaiver,gross,lender,lenderInterest,lenderGst,lenderPrincipal,lenderUpfront,payroll,salaries,expenses,generalExp,lenderCost,opex,net};
         }
 
@@ -18276,6 +18324,42 @@ document.addEventListener('DOMContentLoaded',()=>{
         function mfPeriodPrincipal(row){
             return (Number(row.paymentPrincipal)||0)+(Number(row.foreclosurePrincipal)||0)+(Number(row.settlementPrincipal)||0);
         }
+        function mf36ReceiptRows(d){
+            const rows=[];
+            for(const x of d.disbursed){
+                const cohort=!x.loan.disbursalDate?'Date unknown':x.includeDisb?'In period':'Outside period';
+                for(const row of mfCollectionDetailRows(x)){
+                    if(Number(row[3])>0)rows.push([...row,cohort]);
+                }
+            }
+            return rows.sort(mf35TxOrder);
+        }
+        function mf36ReceiptTotals(rows){
+            const sums={received:0,principal:0};
+            for(const r of rows){sums.received+=Number(r[3])||0;sums.principal+=Number(r[4])||0;}
+            return sums;
+        }
+        function mf36ReceiptHeaders(){
+            return ['Receipt Date','Customer','Loan ID','Actual Received','Principal','Interest','Pre-EMI','Penalty','Mode','Type','Closure Fee','Closure GST','Disbursal in Filter'];
+        }
+        function mf36ReceiptSheet(wb,scope,d){
+            mfExcelAddSheet(wb,'14C2_All_Receipts','ACTUAL CUSTOMER RECEIPTS ON ALL LOANS BY RECEIPT DATE',scope,mf36ReceiptHeaders(),mf36ReceiptRows(d),[18,32,16,22,22,20,18,18,28,33,18,18,24]);
+        }
+        function mf36ReceiptHtml(d,annual=false){
+            const rows=mf36ReceiptRows(d),tot=mf36ReceiptTotals(rows);
+            const text=v=>financeEsc(String(v??''));
+            const fmt=v=>money(Number(v)||0);
+            const headers=['Received on','Loan ID','Customer','Loan issued','Receipt type','Mode','Principal','Received'];
+            const cells=rows.map(r=>[formatToIndianDate(r[0]),r[2],r[1],r[12],r[9],r[8],r[4],r[3]]);
+            const label='Customer collections on all loans';
+            const note='One row per receipt or partial payment, including loans issued outside the selected dates. Principal is part of the amount received.';
+            const render=(row,tag='td')=>'<tr>'+row.map((v,i)=>'<'+tag+' class="'+(i<6?'mf-txt':'mf-num')+'">'+(i<6||tag==='th'?text(v):fmt(v))+'</'+tag+'>').join('')+'</tr>';
+            const total='<tr class="mf-fin-total"><td class="mf-txt" colspan="6"><b>Total ('+rows.length+' receipts)</b></td><td class="mf-num"><b>'+fmt(tot.principal)+'</b></td><td class="mf-num"><b>'+fmt(tot.received)+'</b></td></tr>';
+            const body=cells.map(r=>render(r)).join('')||( '<tr><td class="mf-txt" colspan="8">No receipts in this period.</td></tr>');
+            const table='<table class="'+(annual?'mf-fin-table mf-fin-tight':'finance-table')+'">'+(annual?'<colgroup>'+[11,8,16,11,15,13,13,13].map(w=>'<col style="width:'+w+'%">').join('')+'</colgroup>':'')+'<thead>'+render(headers,'th')+'</thead><tbody>'+body+(rows.length?total:'')+'</tbody></table>';
+            if(annual)return '<div class="mf-bankwise-block"><h3>C2. '+label+'</h3><p class="mf-viz-subtitle">'+note+'</p>'+table+'</div>';
+            return '<div class="finance-section"><div class="finance-section-head"><b>'+label+'</b></div><div class="finance-report-note">'+note+'</div><div class="finance-table-wrap">'+table+'</div></div>';
+        }
         function mfCollectionDetailRows(entry){
             const loan=entry.loan;
             const rows=entry.filteredPayments.map(p=>[p.date,loan.name,loan.id,
@@ -18296,39 +18380,40 @@ document.addEventListener('DOMContentLoaded',()=>{
         function renderFinanceDetail(type){
             financeCurrentType=type; const d=getFinanceSnapshot(), area=document.getElementById('finance-detail-content'); let title='', headerHtml='', detailHtml='';
             if(type==='disbursed'){
-                title='Market Disbursed — Capital Given Detail';
+                title='Market Disbursed and Customer Collections';
                 // This report is about capital disbursements. A year/month/date filter must
                 // filter on the loan's disbursal date; loans with only a payment in the period
                 // must not appear as phantom disbursal rows with a blank date/mode.
-                const marketDisbursed=d.disbursed.filter(x=>x.includeDisb||x.activityInPeriod);
+                const marketDisbursed=mf35Disbursals(d);
                 const rows=financeDetailSearched ? marketDisbursed.map(x=>{
                     const l=x.loan,p=x.p;
                     const paid=mfPeriodPrincipal(x);
-                    const out=l.foreclosed?0:getLoanPending(l);
-                    const rawStatus=mfLoanOperationalStatus(l); const status=(rawStatus==='OVERDUE'||rawStatus==='DUE')?'DUE':rawStatus;
+                    const out=l.foreclosed||p.missingProduct?0:getLoanPending(l);
+                    const rawStatus=p.missingProduct?"CHECK PRODUCT":mfLoanOperationalStatus(l); const status=(rawStatus==='OVERDUE'||rawStatus==='DUE')?'DUE':rawStatus;
                     const customerName=financeEsc(l.name||'-');
                     const guarantorName=financeEsc(l.guarantorName||'');
                     const customerPhones=financeEsc(mfContactText(l.phone,l.phone2));
                     const guarantorPhones=financeEsc(mfGuarantorContactText(l)||'-');
                     const profile=`<div class="finance-profile-cell"><b>${customerName}</b><span class="finance-pill">${financeEsc(l.id)}</span>${guarantorName?`<small>C/O / Guarantor: <b>${guarantorName}</b></small>`:''}</div>`;
                     const contacts=`<div class="finance-contact-cell"><span><b>Customer:</b> ${customerPhones}</span>${guarantorName?`<span><b>Guarantor:</b> ${guarantorPhones}</span>`:''}</div>`;
-                    const productCell=`<div class="finance-profile-cell"><b>${financeEsc(p.name||'Custom')}</b><small>Loan Amount: ${money(p.amount)}</small></div>`;
+                    const productCell=`<div class="finance-profile-cell"><b>${financeEsc(p.name||'Custom')}</b><small>Loan Amount: ${(p.missingProduct?'Unknown':money(p.amount))}</small></div>`;
                     const disbCell=x.includeDisb?`<div class="finance-profile-cell"><b>${formatToIndianDate(l.disbursalDate)}</b><small>${financeEsc(mfDisbursalModeLabel(l.disbursalMode,l.disbursalPaymentMeta))}</small></div>`:`-`;
-                    return [profile,contacts,productCell,disbCell,x.includeDisb?money(p.amount):'₹0',money(paid),money(out),`<span class="finance-status-pill ${status.toLowerCase()}">${status}</span>`];
+                    return [profile,contacts,productCell,disbCell,x.includeDisb?(p.missingProduct?'Unknown':money(p.amount)):'₹0',money(paid),(p.missingProduct?'Unknown':money(out)),`<span class="finance-status-pill ${status.toLowerCase()}">${status}</span>`];
                 }) : [];
                 const periodCapitalGiven=marketDisbursed.reduce((a,x)=>a+(x.includeDisb?(Number(x.p.amount)||0):0),0);
-                const periodPrincipalRecovered=marketDisbursed.reduce((a,x)=>a+mfPeriodPrincipal(x),0);
-                const viewOutstanding=marketDisbursed.reduce((a,x)=>a+(x.loan.foreclosed?0:getLoanPending(x.loan)),0);
+                const periodPrincipalRecovered=d.disbursed.reduce((a,x)=>a+mfPeriodPrincipal(x),0);
+                const viewOutstanding=marketDisbursed.reduce((a,x)=>a+(x.loan.foreclosed||x.p.missingProduct?0:getLoanPending(x.loan)),0);
                 const periodDisbursalAccounts=marketDisbursed.filter(x=>x.includeDisb).length;
-                headerHtml=financeHeader([['Accounts in View',marketDisbursed.length],['Capital Given in Period',money(periodCapitalGiven)],['Principal Recovered in Period',money(periodPrincipalRecovered)],['Current Outstanding — Principal + Interest due (View)',money(viewOutstanding)]])+`<div class="finance-report-note">Period: ${financeEsc(financePeriodLabel())} · <b>${periodDisbursalAccounts}</b> account(s) were actually disbursed in this period. Prior-period loans may remain visible only when an actual payment/settlement occurred in the selected period. Their original capital is <b>₹0</b> in the selected period.</div>`;
-                detailHtml=`<div class="finance-section"><div class="finance-section-head"><b>Loan-wise Capital Disbursement</b><span class="finance-pill">Complete customer profile · all stored contact numbers</span></div>${financeTable(['Customer Profile','All Contact Numbers','Product','Original Disbursal','Capital Given in Period','Actual Principal Recovered','Current Outstanding','Status'],rows.map(r=>`<tr>${r.map((cell,i)=>`<td class="${i>=4&&i<=6?'finance-money-cell':''}">${cell}</td>`).join('')}</tr>`))}</div>`;
+                headerHtml=financeHeader([['Accounts in View',marketDisbursed.length],['Capital Given in Period',money(periodCapitalGiven)],['Principal Recovered · All Loans',money(periodPrincipalRecovered)],['Current Outstanding — Principal + Interest due (View)',money(viewOutstanding)]])+`<div class="finance-report-note">Period: ${financeEsc(financePeriodLabel())} · <b>${periodDisbursalAccounts}</b> account(s) were actually disbursed in this period. The recovery total covers all loans. The first table covers new disbursements and the second lists all receipts by payment date.${marketDisbursed.some(x=>x.p.missingProduct)?' Product links are missing. Capital and outstanding totals exclude unknown amounts.':''}</div>`;
+                detailHtml=`<div class="finance-section"><div class="finance-section-head"><b>Loan-wise Capital Disbursement</b><span class="finance-pill">Complete customer profile · all stored contact numbers</span></div>${financeTable(['Customer Profile','All Contact Numbers','Product','Original Disbursal','Capital Given in Period','Principal Recovered on This Loan','Current Outstanding','Status'],rows.map(r=>`<tr>${r.map((cell,i)=>`<td class="${i>=4&&i<=6?'finance-money-cell':''}">${cell}</td>`).join('')}</tr>`))}</div>`;
+                if(financeDetailSearched)detailHtml+=mf36ReceiptHtml(d);
             } else if(type==='gross'){
                 title='Gross Revenue — Client-wise Revenue Detail';
                 const rows=financeDetailSearched ? d.disbursed.map(x=>`<tr><td><b>${financeEsc(x.loan.name)}</b><br><span class="finance-pill">${financeEsc(x.loan.id)}</span></td><td>${financeEsc(x.p.name)}</td><td>${money(x.includeDisb?x.p.fileCharge:0)}</td><td>${money(x.interest)}</td><td>${money(x.preEmiInterest)}</td><td>${money(x.penalty)}</td><td>${money(x.foreclosureFee)}</td><td>${money(x.preClosureInterest)}</td><td>${money(x.postMaturityInterest)}</td><td>${money(x.settlementWaiver||0)}</td><td><b>${money(x.totalProfit)}</b></td></tr>`) : [];
                 headerHtml=financeHeader([['File Charges',money(d.file)],['Contractual Interest',money(d.interest)],['Pre-EMI Interest',money(d.preEmiInterest)],['Pre-Closure Interest',money(d.preClosureInterest)],['Late Penalties',money(d.penalty)],['Foreclosure Fees',money(d.foreclosureFee)],['Post-Maturity Recovery Interest',money(d.postMaturityInterest)],['Settlement Waiver (Not Revenue)',money(d.settlementWaiver)]])+`<div class="finance-report-note">Period: ${financeEsc(financePeriodLabel())} · Settlement waiver is disclosed separately and is excluded from Gross Revenue. Period filters use actual transaction/settlement dates; future unpaid EMIs are not treated as collected revenue.</div>`;
                 detailHtml=`<div class="finance-section"><div class="finance-section-head"><b>Client-wise Gross Revenue</b><span class="finance-pill">Principal is excluded from revenue · Waiver is not revenue</span></div>${financeTable(['Customer / Loan','Product','File Charge','Contractual Interest','Pre-EMI Interest','Penalty','Foreclosure Fee','Pre-Closure Interest','Post-Maturity Recovery','Settlement Waiver','Revenue'],rows)}</div>`;
-                const tx=financeDetailSearched ? d.disbursed.flatMap(mfCollectionDetailRows) : [];
-                detailHtml+=`<div class="finance-section"><div class="finance-section-head"><b>Collection Transaction Detail</b></div>${financeTable(['Date','Customer','Loan','Actual Received','Principal','Interest','Pre-EMI','Penalty','Mode','Type','Closure Fee','Closure GST'],tx.map(row=>'<tr>'+row.map((v,i)=>'<td>'+(i===0?formatToIndianDate(v):[3,4,5,6,7,10,11].includes(i)?money(v):financeEsc(v))+'</td>').join('')+'</tr>'))}</div>`;
+                const tx=financeDetailSearched ? mf36ReceiptRows(d) : [];
+                detailHtml+=`<div class="finance-section"><div class="finance-section-head"><b>Collection Transaction Detail</b></div>${financeTable(mf36ReceiptHeaders(),tx.map(row=>'<tr>'+row.map((v,i)=>'<td>'+(i===0?formatToIndianDate(v):[3,4,5,6,7,10,11].includes(i)?money(v):financeEsc(v))+'</td>').join('')+'</tr>'))}</div>`;
 
             } else if(type==='lender'){
                 title='Lender Cost — Borrowing & Interest Detail';
@@ -18345,6 +18430,10 @@ document.addEventListener('DOMContentLoaded',()=>{
                     </div>
                     <div id="lender-cost-table-wrap"></div>
                 </div>`;
+                if(financeDetailSearched){
+                    const events=financeRowsForExport('lender',d,financeFilters);
+                    detailHtml+='<div class="finance-section"><div class="finance-section-head"><b>Dated borrowing activity</b></div>'+financeTable(['Date','Lender','Type','Gross borrowed','Payment / fee','Mode'],events.map(r=>'<tr><td>'+financeEsc(formatToIndianDate(r[0]))+'</td><td>'+financeEsc(r[1])+'</td><td>'+financeEsc(r[7])+'</td><td>'+money(r[10])+'</td><td>'+money(r[5])+'</td><td>'+financeEsc(r[6])+'</td></tr>'))+'</div>';
+                }
             } else if(type==='opex'){
                 title='Expenses & Payroll — Complete Outflow Detail';
                 headerHtml=financeHeader([['Staff Salaries',money(d.salaries)],['Business Expenses',money(d.generalExp)],['Total OPEX',money(d.opex)],['Expense Entries',d.expenses.length]])+`<div class="finance-report-note">Period: ${financeEsc(financePeriodLabel())}</div>`;
@@ -18393,29 +18482,30 @@ document.addEventListener('DOMContentLoaded',()=>{
         }
         function openFinanceDetail(type){ financeFilters={from:'',to:'',month:'',year:'',basis:'calendar'}; financeDetailSearched=false; renderFinanceDetail(type); }
 
-        function financeRowsForExport(type,d){
-            if(type==='modes')return mfAnnualModeBreakdown(financeFilters,d).map(x=>[x.mode,x.collectionCount,x.collections,x.disbursalCount,x.disbursed,x.salary,x.expense,x.lender,x.opex+x.lender,x.collections-x.opex-x.lender]);
+        function financeRowsForExport(type,d,filters=financeFilters){
+            if(type==='modes')return mfAnnualModeBreakdown(filters,d).map(x=>[x.mode,x.collectionCount,x.collections,x.disbursalCount,x.disbursed,x.salary,x.expense,x.lender,x.opex+x.lender,x.collections-x.opex-x.lender]);
             if(type==='gross') return d.disbursed.map(x=>[x.loan.id,x.loan.name,mfLoanTypeLabel(x.loan),x.loan.phone||'',x.loan.phone2||'',x.loan.guarantorPhone||'',(x.loan.guarantorPhone2||x.loan.guarantorSecondaryPhone||''),x.p.name,x.includeDisb?x.p.fileCharge:0,x.interest,x.preEmiInterest,x.penalty,x.foreclosureFee,x.preClosureInterest,x.postMaturityInterest,x.settlementWaiver||0,x.totalProfit,x.reportBasis]);
             if(type==='lender') return d.lender.flatMap(x=>[
-                ...(x.upfront?[[x.b.date||x.b.borrowingDate,x.b.lenderName,0,0,0,x.upfront,x.b.receivedMode||'','Upfront charges',x.upfront,x.upfront]]:[]),
-                ...x.filteredRepayments.map(r=>[r.date,x.b.lenderName,r.principal,r.interest,r.gst||0,(Number(r.principal)||0)+(Number(r.interest)||0)+(Number(r.gst)||0),r.mode||'','Repayment',0,(Number(r.interest)||0)+(Number(r.gst)||0)])]);
-            if(type==='opex') return [...d.payroll.map(x=>[x.sp.date,x.st.name,'Payroll',x.sp.amount,x.sp.mode||'']),...d.expenses.map(x=>[x.date,x.category,x.desc,x.amount,x.mode||''])];
-            if(type==='disbursed') return d.disbursed.filter(x=>x.includeDisb||x.activityInPeriod).map(x=>[x.loan.id,x.loan.name,mfLoanTypeLabel(x.loan),x.loan.phone||'',x.loan.phone2||'',x.loan.guarantorPhone||'',(x.loan.guarantorPhone2||x.loan.guarantorSecondaryPhone||''),x.p.name,x.loan.disbursalDate,mfDisbursalModeLabel(x.loan.disbursalMode,x.loan.disbursalPaymentMeta),x.includeDisb?x.p.amount:0,mfPeriodPrincipal(x),x.activityInPeriod?'Actual period activity':'Disbursed in period',(()=>{const fs=mfLoanOperationalStatus(x.loan);return (fs==='OVERDUE'||fs==='DUE')?'DUE':fs;})()]);
+                ...(x.includeUpfront&&Number(x.b.amount)>0?[[x.b.date||x.b.borrowDate||x.b.borrowingDate,x.b.lenderName,0,0,0,0,x.b.receivedMode||'','Capital received',0,0,Number(x.b.amount)]]:[]),
+                ...(x.upfront?[[x.b.date||x.b.borrowDate||x.b.borrowingDate,x.b.lenderName,0,0,0,x.upfront,x.b.receivedMode||'','Upfront charges',x.upfront,x.upfront,0]]:[]),
+                ...x.filteredRepayments.map(r=>[r.date,x.b.lenderName,r.principal,r.interest,r.gst||0,mfLenderPaidAmount(r),r.mode||'','Repayment',0,(Number(r.interest)||0)+(Number(r.gst)||0),0])]).sort(mf35TxOrder);
+            if(type==='opex') return [...d.payroll.map(x=>[x.sp.date,x.st.name,'Payroll',x.sp.amount,x.sp.mode||'']),...d.expenses.map(x=>[x.date,x.category,x.desc,x.amount,x.mode||''])].sort(mf35TxOrder);
+            if(type==='disbursed') return mf35Disbursals(d).map(x=>[x.loan.id,x.loan.name,mfLoanTypeLabel(x.loan),x.loan.phone||'',x.loan.phone2||'',x.loan.guarantorPhone||'',(x.loan.guarantorPhone2||x.loan.guarantorSecondaryPhone||''),x.p.name,x.loan.disbursalDate,mfDisbursalModeLabel(x.loan.disbursalMode,x.loan.disbursalPaymentMeta),x.includeDisb?x.p.amount:0,mfPeriodPrincipal(x),x.activityInPeriod?'Actual period activity':'Disbursed in period',(()=>{const fs=x.p.missingProduct?"CHECK PRODUCT":mfLoanOperationalStatus(x.loan);return (fs==='OVERDUE'||fs==='DUE')?'DUE':fs;})()]);
             return [['Gross Revenue',d.gross],['Lender Cost',d.lenderCost],['Staff Salaries',d.salaries],['General Expenses',d.generalExp],['TRUE IN-HAND NET SURPLUS',d.net]];
         }
         async function exportFinanceDetailReport(){
             const selected=mfReadFinanceFilters();if(!selected)return;
             const type=financeCurrentType, periodLabel=financePeriodLabel(selected);
             try{await mfEnsureXlsxLibrary();}catch(e){alert(e.message||String(e));return;}
-            const d=getFinanceSnapshot(selected), wb=XLSX.utils.book_new(), rows=financeRowsForExport(type,d), headers=type==='modes'?['Payment mode','Receipt entries','Customer collections','Loans disbursed','Gross capital disbursed','Salary','Business expense','Lender repayment','Operating outflow','Collections less operating outflows']:type==='gross'?['Loan ID','Customer','Loan Type','Customer Mobile 1','Customer Mobile 2','Guarantor Mobile 1','Guarantor Mobile 2','Product','File Charge','Contractual Interest','Pre-EMI Interest','Penalty','Foreclosure Fee','Pre-Closure Interest','Post-Maturity Recovery Interest','Settlement Waiver (Not Revenue)','Revenue','Reporting Basis']:type==='lender'?['Date','Lender','Principal','Interest','Interest GST','Total','Mode','Type','Upfront fees incl. GST','Lender cost']:type==='opex'?['Date','Payee / Category','Type / Description','Amount','Mode']:type==='disbursed'?['Loan ID','Customer','Loan Type','Customer Mobile 1','Customer Mobile 2','Guarantor Mobile 1','Guarantor Mobile 2','Product','Original Disbursal Date','Disbursal Mode','Capital Disbursed in Period','Actual Principal Recovered in Period','Reporting Basis','Status']:['Metric','Amount'];
+            const d=getFinanceSnapshot(selected), wb=XLSX.utils.book_new(), rows=financeRowsForExport(type,d,selected), headers=type==='modes'?['Payment mode','Receipt entries','Customer collections','Loans disbursed','Gross capital disbursed','Salary','Business expense','Lender repayment','Operating outflow','Collections less operating outflows']:type==='gross'?['Loan ID','Customer','Loan Type','Customer Mobile 1','Customer Mobile 2','Guarantor Mobile 1','Guarantor Mobile 2','Product','File Charge','Contractual Interest','Pre-EMI Interest','Penalty','Foreclosure Fee','Pre-Closure Interest','Post-Maturity Recovery Interest','Settlement Waiver (Not Revenue)','Revenue','Reporting Basis']:type==='lender'?['Date','Lender','Principal','Interest','Interest GST','Total','Mode','Type','Upfront fees incl. GST','Lender cost','Gross capital borrowed']:type==='opex'?['Date','Payee / Category','Type / Description','Amount','Mode']:type==='disbursed'?['Loan ID','Customer','Loan Type','Customer Mobile 1','Customer Mobile 2','Guarantor Mobile 1','Guarantor Mobile 2','Product','Original Disbursal Date','Disbursal Mode','Capital Disbursed in Period','Actual Principal Recovered in Period','Reporting Basis','Status']:['Metric','Amount'];
             XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['MicroFinance Financial Detail Report'],['Report Period',periodLabel],['Reporting Basis','Actual transaction/collection basis. Future unpaid EMIs are not counted as collected. Original disbursal capital and file charge belong only to the disbursal period.'],[],headers,...rows]),'Detail_Report');
-            const definitions=[['REPORTING DEFINITIONS'],['Term','Meaning'],['Actual Collection','Money recorded as actually received in a customer payment/settlement transaction during the selected period.'],['Market Disbursed','Original loan capital disbursed during the selected period. A prior-year loan can still appear when it has actual activity in the selected period.'],['Gross Revenue','Revenue components actually recognized by this software from recorded transactions; principal is not revenue.'],['Current Outstanding','Current contractual pending amount for the loan; it is not a period collection figure.'],['Reporting Basis','Period filters use event dates. No future unpaid EMI is treated as received revenue.']];
+            const definitions=[['REPORTING DEFINITIONS'],['Term','Meaning'],['Actual Collection','Money recorded as actually received in a customer payment/settlement transaction during the selected period.'],['Market Disbursed','Original loan capital disbursed during the selected period. Collections on earlier loans are reported separately by receipt date.'],['Gross Revenue','Revenue components actually recognized by this software from recorded transactions; principal is not revenue.'],['Current Outstanding','Current contractual pending amount for the loan; it is not a period collection figure.'],['Reporting Basis','Period filters use event dates. No future unpaid EMI is treated as received revenue.']];
             XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(definitions),'Definitions');
             const closure=mfLoanwiseClosureDetails(state.loans,dt=>financeDateInRange(dt,selected));
             mfExcelLoanwise(wb,MF_LOANWISE.foreclosure,periodLabel,closure.foreclosure);
             mfExcelLoanwise(wb,MF_LOANWISE.settlement,periodLabel,closure.settlement);
-            if(type==='gross'){
-                const tx=[['ACTUAL CUSTOMER COLLECTIONS IN SELECTED PERIOD'],['Date','Customer','Loan ID','Actual Received','Principal','Interest','Pre-EMI','Penalty','Mode','Type','Closure Fee','Closure GST'],...d.disbursed.flatMap(mfCollectionDetailRows)];
+            if(type==='gross'||type==='disbursed'){
+                const tx=[['ACTUAL CUSTOMER COLLECTIONS IN SELECTED PERIOD'],mf36ReceiptHeaders(),...mf36ReceiptRows(d)];
                 XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(tx),'Collection_Transactions');
             }
             XLSX.writeFile(wb,`${state.bizName.replace(/\s+/g,'_')}_${type}_Detail_Report.xlsx`);
@@ -21087,14 +21177,20 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   });
 })();
 
-        window.openFundingSourceDashboard=function(){
-            const year=String(new Date().getFullYear()),basis='calendar',fs=mfBuildFundingSourceRecovery({year,basis}),money=v=>'₹'+Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2}),esc=financeEsc;
+        window.openFundingSourceDashboard=function(selectedYear,selectedBasis){
+            const basis=(selectedBasis||document.getElementById('exec-report-basis')?.value)==='financial'?'financial':'calendar';
+            const options=mfReportingPeriodOptions(basis);
+            const requested=String(selectedYear||document.getElementById('exec-report-year')?.value||'');
+            const year=options.some(o=>String(o.value)===requested)?requested:String(options.at(-1)?.value||new Date().getFullYear());
+            const fs=mfBuildFundingSourceRecovery({year,basis}),money=v=>'₹'+Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2}),esc=financeEsc;
             let modal=document.getElementById('mf-funding-source-dashboard');if(modal)modal.remove();
             modal=document.createElement('div');modal.id='mf-funding-source-dashboard';modal.className='modal-overlay active';modal.style.zIndex='10080';
             const bankRows=fs.rows.map(x=>`<tr><td>${esc(x.bank)}</td><td>${esc(x.ownership)}</td><td>${x.loanCount}</td><td>${money(x.grossPrincipal)}</td><td>${money(x.disbursed)}</td><td>${money(x.recovered)}</td></tr>`).join('');
             const channelRows=fs.matrixRows.map(x=>`<tr><td>${esc(x.bank)}</td><td>${esc(x.ownership)}</td><td>${esc(x.channel)}</td><td>${money(x.amount)}</td></tr>`).join('');
-            const exceptionRows=fs.exceptions.slice(0,100).map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.loanId)}</td><td>${esc(x.customer)}</td><td>${esc(x.issue)}</td></tr>`).join('');
-            modal.innerHTML=`<div class="modal-card" style="width:min(1100px,96vw);max-height:90vh;overflow:auto;background:#0f172a;color:#e2e8f0;border:1px solid #334155"><div class="modal-title"><span>Funding Source Recovery · CY ${year}</span><button type="button" class="btn-header" onclick="document.getElementById('mf-funding-source-dashboard')?.remove()">Close ×</button></div><p style="font-size:.74rem;color:#94a3b8">Original loan funding bank is linked to actual recoveries through Loan ID. Recovery channels below show how money was actually received. This view is read-only and does not represent bank account movement.</p><h4>Original Funding Bank Summary</h4><div style="overflow:auto"><table class="mfpm-table"><thead><tr><th>Original Bank</th><th>Ownership</th><th>Loans</th><th>Gross Loan Principal Linked</th><th>Actual Amount Paid</th><th>Attributed Recovery</th></tr></thead><tbody>${bankRows||'<tr><td colspan="6">No bank-funded loans in this calendar year.</td></tr>'}</tbody></table></div><h4 style="margin-top:14px">Funding Bank × Actual Recovery Channel</h4><div style="overflow:auto"><table class="mfpm-table"><thead><tr><th>Original Bank</th><th>Ownership</th><th>Actual Recovery Channel</th><th>Attributed Recovery</th></tr></thead><tbody>${channelRows||'<tr><td colspan="4">No linked recoveries in this calendar year.</td></tr>'}</tbody></table></div><h4 style="margin-top:14px">Source Exceptions</h4><div style="overflow:auto"><table class="mfpm-table"><thead><tr><th>Date</th><th>Loan ID</th><th>Customer</th><th>Exception</th></tr></thead><tbody>${exceptionRows||'<tr><td colspan="4">No source exceptions detected.</td></tr>'}</tbody></table></div><p style="font-size:.68rem;color:#94a3b8">${esc(fs.note)} ${fs.exceptions.length>100?'Showing first 100 exceptions here; annual Excel includes all.':''}</p></div>`;
+            const exceptionRows=fs.exceptions.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.loanId)}</td><td>${esc(x.customer)}</td><td>${esc(x.type)}</td><td>${money(x.amount)}</td><td>${esc(x.issue)}</td></tr>`).join('');
+            modal.innerHTML=`<div class="modal-card" style="width:min(1100px,96vw);max-height:90vh;overflow:auto;background:#0f172a;color:#e2e8f0;border:1px solid #334155"><div class="modal-title"><span>Funding Source Recovery · ${esc(mfReportPeriodLabel({year,basis}))}</span><button type="button" class="btn-header" onclick="document.getElementById('mf-funding-source-dashboard')?.remove()">Close ×</button></div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap"><select aria-label="Reporting basis" onchange="openFundingSourceDashboard(document.getElementById('mf36-source-year').value,this.value)"><option value="calendar" ${basis==='calendar'?'selected':''}>Calendar year</option><option value="financial" ${basis==='financial'?'selected':''}>Financial year</option></select>
+                <select id="mf36-source-year" aria-label="Reporting year" onchange="openFundingSourceDashboard(this.value,'${basis}')">${options.map(o=>`<option value="${esc(o.value)}" ${String(o.value)===year?'selected':''}>${esc(o.label)}</option>`).join('')}</select></div><p style="font-size:.74rem;color:#94a3b8">Original loan funding bank is linked to actual recoveries through Loan ID. Recovery channels below show how money was actually received. This view is read-only and does not represent bank account movement.</p><h4>Original Funding Bank Summary</h4><div style="overflow:auto"><table class="mfpm-table"><thead><tr><th>Original Bank</th><th>Ownership</th><th>Loans</th><th>Gross Loan Principal Linked</th><th>Actual Amount Paid</th><th>Attributed Recovery</th></tr></thead><tbody>${bankRows||'<tr><td colspan="6">No bank-funded loans in this reporting period.</td></tr>'}</tbody></table></div><h4 style="margin-top:14px">Funding Bank × Actual Recovery Channel</h4><div style="overflow:auto"><table class="mfpm-table"><thead><tr><th>Original Bank</th><th>Ownership</th><th>Actual Recovery Channel</th><th>Attributed Recovery</th></tr></thead><tbody>${channelRows||'<tr><td colspan="4">No linked recoveries in this reporting period.</td></tr>'}</tbody></table></div><h4 style="margin-top:14px">Source Exceptions (${fs.exceptions.length})</h4><div style="overflow:auto"><table class="mfpm-table"><thead><tr><th>Date</th><th>Loan ID</th><th>Customer</th><th>Transaction</th><th>Amount</th><th>Exception</th></tr></thead><tbody>${exceptionRows||'<tr><td colspan="6">No source exceptions detected.</td></tr>'}</tbody></table></div><p style="font-size:.68rem;color:#94a3b8">${esc(fs.note)} </p></div>`;
             modal.addEventListener('click',e=>{if(e.target===modal)modal.remove();});document.body.appendChild(modal);
         };
 </script>
